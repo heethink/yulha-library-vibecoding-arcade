@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=16" />
+  <link rel="stylesheet" href="/styles.css?v=17" />
 </head>
 <body id="top">
   <!-- HEADER -->
@@ -356,6 +356,20 @@
           </button>
         </article>
       </div>
+
+      <div id="inlineGuideViewer" class="inline-guide-viewer hidden" aria-live="polite">
+        <div class="inline-guide-head">
+          <div class="guide-head-title">
+            <span class="format-tag" id="guideModalTag">GUIDE</span>
+            <h3 id="guideHeading">자료 보기</h3>
+          </div>
+          <div class="inline-guide-actions">
+            <button type="button" id="copyGuideBtn" class="btn btn-purple btn-sm">내용 전체 복사하기</button>
+            <button type="button" id="closeInlineGuideBtn" class="btn btn-close" aria-label="자료 닫기">✕</button>
+          </div>
+        </div>
+        <div id="guideModalBody" class="guide-body inline-guide-body"></div>
+      </div>
     </div>
   </section>
 
@@ -611,29 +625,10 @@
     </div>
   </div>
 
-  <!-- RESOURCE GUIDE VIEWER MODAL -->
-  <div id="guideModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="guideHeading">
-    <div class="modal-backdrop" data-close="guideModal"></div>
-    <div class="modal-dialog form-dialog guide-dialog">
-      <div class="modal-head">
-        <div class="guide-head-title">
-          <span class="format-tag" id="guideModalTag">GUIDE</span>
-          <h2 id="guideHeading">자료 보기</h2>
-        </div>
-        <button class="btn btn-close" data-close="guideModal" aria-label="닫기">✕</button>
-      </div>
-      <div id="guideModalBody" class="guide-body"></div>
-      <div class="guide-footer">
-        <button type="button" id="copyGuideBtn" class="btn btn-purple btn-sm">내용 전체 복사하기</button>
-        <button type="button" class="btn btn-mint btn-sm" data-close="guideModal">확인</button>
-      </div>
-    </div>
-  </div>
-
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/firebase-config.js?v=16"></script>
-  <script src="/sample-games.js?v=16"></script>
-  <script src="/app.js?v=16"></script>
+  <script src="/firebase-config.js?v=17"></script>
+  <script src="/sample-games.js?v=17"></script>
+  <script src="/app.js?v=17"></script>
 </body>
 </html>

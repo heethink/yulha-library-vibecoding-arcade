@@ -1428,9 +1428,31 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
     }
   }
 
+  function syncGuideCardButtons() {
+    $$('[data-guide]').forEach((btn) => {
+      const isCurrent = Boolean(activeGuideKey && btn.dataset.guide === activeGuideKey);
+      btn.textContent = isCurrent ? '닫기 ↑' : '바로 보기 →';
+      btn.classList.toggle('is-active', isCurrent);
+      btn.setAttribute('aria-expanded', isCurrent ? 'true' : 'false');
+      const card = btn.closest('.resource-card');
+      if (card) card.classList.toggle('is-active', isCurrent);
+    });
+  }
+
+  function closeInlineGuide() {
+    const viewer = $('#inlineGuideViewer');
+    if (viewer) viewer.classList.add('hidden');
+    activeGuideKey = null;
+    syncGuideCardButtons();
+  }
+
   function openGuideModal(key) {
     const guide = RESOURCE_GUIDES[key];
     if (!guide) return;
+    if (activeGuideKey === key && !$('#inlineGuideViewer')?.classList.contains('hidden')) {
+      closeInlineGuide();
+      return;
+    }
     activeGuideKey = key;
     $('#guideModalTag').textContent = guide.tag;
     $('#guideHeading').textContent = guide.title;
@@ -1474,7 +1496,12 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
         </section>
       `).join('');
     }
-    openModal('guideModal');
+    const viewer = $('#inlineGuideViewer');
+    if (viewer) {
+      viewer.classList.remove('hidden');
+      syncGuideCardButtons();
+      viewer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   }
 
   function bindEvents() {
@@ -1529,6 +1556,8 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
       if (!guide || !guide.copyText) return;
       copyTextWithFeedback(guide.copyText, $('#copyGuideBtn'), '전체 내용이 복사되었습니다.');
     });
+
+    $('#closeInlineGuideBtn')?.addEventListener('click', closeInlineGuide);
 
     $('#copyPlayerPromptBtn').addEventListener('click', () => {
       const text = $('#playerPromptNote').textContent.trim();

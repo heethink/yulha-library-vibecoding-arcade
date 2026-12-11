@@ -969,8 +969,52 @@ body {
   flex: 1;
 }
 
-.guide-dialog {
-  width: min(720px, 94vw);
+.resource-card.is-active {
+  border-color: var(--lavender);
+  box-shadow: 0 0 0 1px var(--lavender);
+}
+
+[data-guide].is-active {
+  background: var(--mint);
+  border-color: var(--mint-border);
+  color: var(--mint-ink);
+}
+
+.inline-guide-viewer {
+  margin-top: 20px;
+  background: var(--panel);
+  border: 1px solid var(--line-purple);
+  border-radius: 14px;
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.inline-guide-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  background: var(--player-header-bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.inline-guide-head h3 {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.inline-guide-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.inline-guide-body {
+  overflow-y: visible;
 }
 
 .guide-head-title {
@@ -2369,11 +2413,16 @@ textarea {
   }
   #publishModal .form-dialog,
   #deleteModal .delete-dialog,
-  #qrModal .qr-dialog,
-  #guideModal .guide-dialog {
+  #qrModal .qr-dialog {
     width: calc(100vw - 20px);
     max-height: 92dvh;
     border-radius: 14px;
+  }
+  .inline-guide-head {
+    padding: 12px 14px;
+  }
+  .inline-guide-body {
+    padding: 14px;
   }
   .publish-form,
   .guide-body {
