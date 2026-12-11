@@ -9,7 +9,7 @@ const MASTER_PIN = process.env.MASTER_PIN || 'yulha1212';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'games.json');
-const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2MB per request
+const MAX_BODY_BYTES = 15 * 1024 * 1024; // 15MB per request
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -181,11 +181,12 @@ async function handleApi(req, res, pathname) {
       const thumbnail = sanitizeThumbnail(body.thumbnail);
       const type = body.type === 'url' ? 'url' : 'html';
       const htmlCode = type === 'html' ? String(body.htmlCode || '') : '';
+      const fileName = type === 'html' ? String(body.fileName || '').trim().slice(0, 120) : '';
       const url = type === 'url' ? String(body.url || '').trim() : '';
       const pin = String(body.pin || '').trim().slice(0, 20);
 
       if (!rawTitle && !rawAuthor && !description && !thumbnail && !htmlCode.trim() && !url) {
-        return sendJson(res, 400, { error: '게임 코드, 링크, 또는 제목 중 하나 이상을 입력해 주세요.' });
+        return sendJson(res, 400, { error: '게임 코드, 파일, 링크, 또는 제목 중 하나 이상을 입력해 주세요.' });
       }
       if (type === 'url' && url && !isValidHttpUrl(url)) {
         return sendJson(res, 400, { error: 'http:// 또는 https:// 로 시작하는 올바른 링크를 입력해 주세요.' });
@@ -205,6 +206,7 @@ async function handleApi(req, res, pathname) {
         type,
         isSample: false,
         htmlCode,
+        fileName,
         url,
         pin,
         likes: 0,
@@ -305,6 +307,7 @@ async function handleApi(req, res, pathname) {
       const promptNote = String(body.promptNote || '').trim().slice(0, 600);
       const thumbnail = body.thumbnail === '' ? '' : (sanitizeThumbnail(body.thumbnail) || games[idx].thumbnail || '');
       const htmlCode = type === 'html' ? String(body.htmlCode || '') : '';
+      const fileName = type === 'html' ? String(body.fileName || games[idx].fileName || '').trim().slice(0, 120) : '';
       const url = type === 'url' ? String(body.url || '').trim() : '';
 
       if (type === 'url' && url && !isValidHttpUrl(url)) {
@@ -323,6 +326,7 @@ async function handleApi(req, res, pathname) {
         thumbnail,
         type,
         htmlCode,
+        fileName,
         url,
         updatedAt: new Date().toISOString()
       };

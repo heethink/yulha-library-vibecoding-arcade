@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=7" />
+  <link rel="stylesheet" href="/styles.css?v=8" />
 </head>
 <body id="top">
   <!-- HEADER -->
@@ -477,13 +477,23 @@
         </div>
 
         <div id="htmlInputWrap" class="mode-panel">
-          <div id="fileDropZone" class="file-drop hidden">
-            <input type="file" id="pubFileInput" accept=".html,.htm,text/html" />
-            <span>저장한 <b>.html 게임 파일</b>을 선택하면 코드가 자동으로 입력됩니다.</span>
-          </div>
           <label>게임 HTML 코드 <span class="opt-tag">생략 가능</span>
             <textarea id="pubHtmlCode" rows="5" placeholder="AI가 만들어 준 HTML 코드를 붙여넣으세요."></textarea>
           </label>
+        </div>
+
+        <div id="fileInputWrap" class="mode-panel hidden">
+          <div id="fileDropZone" class="file-drop">
+            <input type="file" id="pubFileInput" accept=".html,.htm,text/html" />
+            <span>저장한 <b>.html 게임 파일</b>을 선택하세요. (코드 자동 입력 없이 대용량 파일도 바로 업로드됩니다)</span>
+          </div>
+          <div id="selectedFileBadge" class="selected-file-badge hidden">
+            <div class="selected-file-info">
+              <strong id="selectedFileName">-</strong>
+              <span id="selectedFileMeta" class="field-hint">-</span>
+            </div>
+            <button type="button" id="clearHtmlFileBtn" class="btn btn-purple btn-sm">파일 제거</button>
+          </div>
         </div>
 
         <div id="urlInputWrap" class="mode-panel hidden">
@@ -590,8 +600,8 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/firebase-config.js?v=7"></script>
-  <script src="/sample-games.js?v=7"></script>
-  <script src="/app.js?v=7"></script>
+  <script src="/firebase-config.js?v=8"></script>
+  <script src="/sample-games.js?v=8"></script>
+  <script src="/app.js?v=8"></script>
 </body>
 </html>

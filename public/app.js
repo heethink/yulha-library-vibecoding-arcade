@@ -170,7 +170,8 @@
     lastExampleSig: '',
     currentGameId: null,
     submitMode: 'html',
-    pendingThumbnail: ''
+    pendingThumbnail: '',
+    pendingFile: { name: '', code: '', size: 0, keepExisting: false }
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -258,7 +259,93 @@
 
   const FIREBASE_SDK_VER = '11.6.0';
   const ADMIN_PIN_HASH = '158a323a7ba44870f23d96f1516dd70aa48e9a72db4ebb026b0a89e212a208ab';
+  const INLINE_HTML_LIMIT = 350000;
+  const CHUNK_CHAR_SIZE = 400000;
+  const MAX_CHUNKS = 40;
   let fbReadyPromise = null;
+
+  function formatBytes(bytes) {
+    const n = Number(bytes || 0);
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function uint8ToBase64(u8) {
+    let bin = '';
+    const step = 0x8000;
+    for (let i = 0; i < u8.length; i += step) {
+      bin += String.fromCharCode.apply(null, u8.subarray(i, i + step));
+    }
+    return btoa(bin);
+  }
+
+  function base64ToUint8(b64) {
+    const bin = atob(b64);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return u8;
+  }
+
+  async function encodeHtmlForStorage(htmlStr) {
+    const raw = String(htmlStr || '');
+    if (raw.length <= INLINE_HTML_LIMIT) {
+      return { htmlCode: raw, encoding: 'plain', chunkList: [] };
+    }
+    const rawBytes = new TextEncoder().encode(raw);
+    let bytesOut = rawBytes;
+    let encoding = 'plain-chunks';
+    if (typeof CompressionStream === 'function') {
+      try {
+        const cs = new CompressionStream('gzip');
+        const writer = cs.writable.getWriter();
+        writer.write(rawBytes);
+        writer.close();
+        const ab = await new Response(cs.readable).arrayBuffer();
+        bytesOut = new Uint8Array(ab);
+        encoding = 'gzip-chunks';
+      } catch {}
+    }
+    const b64 = uint8ToBase64(bytesOut);
+    const chunkList = [];
+    for (let i = 0; i < b64.length; i += CHUNK_CHAR_SIZE) {
+      chunkList.push(b64.slice(i, i + CHUNK_CHAR_SIZE));
+    }
+    if (chunkList.length > MAX_CHUNKS) {
+      throw new Error('파일 크기가 너무 커서 업로드할 수 없습니다. (압축 후 약 16MB 이하 권장)');
+    }
+    return { htmlCode: '', encoding, chunkList };
+  }
+
+  async function decodeChunksToHtml(encoding, chunkDocs) {
+    const joined = chunkDocs.sort((a, b) => a.index - b.index).map((c) => c.data || '').join('');
+    if (!joined) return '';
+    const bytes = base64ToUint8(joined);
+    if (encoding === 'gzip-chunks' && typeof DecompressionStream === 'function') {
+      const ds = new DecompressionStream('gzip');
+      const writer = ds.writable.getWriter();
+      writer.write(bytes);
+      writer.close();
+      const ab = await new Response(ds.readable).arrayBuffer();
+      return new TextDecoder().decode(ab);
+    }
+    return new TextDecoder().decode(bytes);
+  }
+
+  async function ensureGameHtml(game) {
+    if (!game || game.type === 'url') return '';
+    if (game.htmlCode && game.htmlCode.trim()) return game.htmlCode;
+    if (state.firebaseMode && Number(game.chunkCount || 0) > 0) {
+      const { db, fs } = await getFbClient();
+      const q = fs.query(fs.collection(db, 'games', game.id, 'chunks'), fs.orderBy('index', 'asc'));
+      const snap = await fs.getDocs(q);
+      const chunks = snap.docs.map((d) => d.data() || {});
+      const html = await decodeChunksToHtml(game.encoding || 'gzip-chunks', chunks);
+      game.htmlCode = html;
+      return html;
+    }
+    return '';
+  }
 
   async function isAdminPin(pin) {
     const val = String(pin || '').trim();
@@ -309,17 +396,14 @@
     const htmlCode = type === 'html' ? String(payload.htmlCode || '') : '';
     const url = type === 'url' ? String(payload.url || '').trim() : '';
 
-    if (!rawTitle && !rawAuthor && !description && !thumbnail && !htmlCode.trim() && !url) {
-      throw new Error('게임 코드, 링크, 또는 제목 중 하나 이상을 입력해 주세요.');
+    if (!rawTitle && !rawAuthor && !description && !thumbnail && !htmlCode.trim() && !url && !payload.keepExistingFile) {
+      throw new Error('게임 코드, 파일, 링크, 또는 제목 중 하나 이상을 입력해 주세요.');
     }
     if (type === 'url' && url && !/^(https?:\/\/|\/games\/)/i.test(url)) {
       throw new Error('http:// 또는 https:// 주소를 입력해 주세요.');
     }
     if (thumbnail.length > 390000) {
       throw new Error('대표 이미지 용량이 너무 큽니다. 더 작은 이미지를 선택해 주세요.');
-    }
-    if (htmlCode.length > 540000) {
-      throw new Error('HTML 코드 크기가 54만 자를 초과해 저장할 수 없습니다.');
     }
     const author = rawAuthor || '익명';
     const title = rawTitle || (rawAuthor ? `${rawAuthor}의 미니게임` : '나만의 미니게임');
@@ -331,6 +415,7 @@
       thumbnail,
       type,
       htmlCode,
+      fileName: type === 'html' ? String(payload.fileName || '').trim().slice(0, 120) : '',
       url
     };
   }
@@ -377,13 +462,37 @@
     return [...uploaded, ...samples];
   }
 
+  async function fbDeleteChunks(db, fs, gameId) {
+    try {
+      const snap = await fs.getDocs(fs.collection(db, 'games', gameId, 'chunks'));
+      await Promise.all(snap.docs.map((d) => fs.deleteDoc(d.ref)));
+    } catch {}
+  }
+
+  async function fbWriteChunks(db, fs, gameId, chunkList) {
+    for (let i = 0; i < chunkList.length; i++) {
+      const id = String(i).padStart(4, '0');
+      await fs.setDoc(fs.doc(db, 'games', gameId, 'chunks', id), {
+        index: i,
+        data: chunkList[i]
+      });
+    }
+  }
+
   async function fbCreateGame(payload) {
     const { db, fs } = await getFbClient();
     const clean = validateClientGameInput(payload);
     const rawPin = String(payload.pin || '').trim().slice(0, 20);
     const pinHash = rawPin ? await sha256Hex(rawPin) : '';
+    const encoded = clean.type === 'html'
+      ? await encodeHtmlForStorage(clean.htmlCode)
+      : { htmlCode: '', encoding: 'plain', chunkList: [] };
+
     const docData = {
       ...clean,
+      htmlCode: encoded.htmlCode,
+      encoding: encoded.encoding,
+      chunkCount: encoded.chunkList.length,
       grade: '',
       genre: '기타',
       emoji: '🎮',
@@ -396,7 +505,10 @@
       createdAt: new Date().toISOString()
     };
     const ref = await fs.addDoc(fs.collection(db, 'games'), docData);
-    return { id: ref.id, ...docData, comments: [] };
+    if (encoded.chunkList.length > 0) {
+      await fbWriteChunks(db, fs, ref.id, encoded.chunkList);
+    }
+    return { id: ref.id, ...docData, htmlCode: clean.htmlCode, comments: [] };
   }
 
   async function fbUpdateGame(editId, payload) {
@@ -411,10 +523,38 @@
       if (inputHash !== existing.pinHash) throw new Error('비밀번호(PIN)가 일치하지 않습니다.');
     }
     const clean = validateClientGameInput(payload);
-    await fs.updateDoc(fs.doc(db, 'games', editId), {
-      ...clean,
+    const updateData = {
+      title: clean.title,
+      author: clean.author,
+      description: clean.description,
+      controls: clean.controls,
+      thumbnail: clean.thumbnail,
+      type: clean.type,
+      url: clean.url,
+      fileName: clean.fileName,
       updatedAt: new Date().toISOString()
-    });
+    };
+
+    if (clean.type === 'url') {
+      await fbDeleteChunks(db, fs, editId);
+      updateData.htmlCode = '';
+      updateData.encoding = 'plain';
+      updateData.chunkCount = 0;
+    } else if (payload.keepExistingFile && Number(existing.chunkCount || 0) > 0) {
+      updateData.fileName = existing.fileName || '';
+    } else {
+      await fbDeleteChunks(db, fs, editId);
+      const encoded = await encodeHtmlForStorage(clean.htmlCode);
+      updateData.htmlCode = encoded.htmlCode;
+      updateData.encoding = encoded.encoding;
+      updateData.chunkCount = encoded.chunkList.length;
+      await fs.updateDoc(fs.doc(db, 'games', editId), updateData);
+      if (encoded.chunkList.length > 0) {
+        await fbWriteChunks(db, fs, editId, encoded.chunkList);
+      }
+      return;
+    }
+    await fs.updateDoc(fs.doc(db, 'games', editId), updateData);
   }
 
   async function fbDeleteGame(editId, pin) {
@@ -428,6 +568,7 @@
       const inputHash = await sha256Hex(rawPin);
       if (inputHash !== existing.pinHash) throw new Error('삭제 암호가 일치하지 않습니다.');
     }
+    await fbDeleteChunks(db, fs, editId);
     await fs.deleteDoc(fs.doc(db, 'games', editId));
   }
 
@@ -436,7 +577,10 @@
     if (!adminOk) throw new Error('전체 삭제 암호(2026)가 일치하지 않습니다.');
     const { db, fs } = await getFbClient();
     const studentItems = state.games.filter((g) => !g.isSample);
-    await Promise.all(studentItems.map((g) => fs.deleteDoc(fs.doc(db, 'games', g.id))));
+    await Promise.all(studentItems.map(async (g) => {
+      await fbDeleteChunks(db, fs, g.id);
+      await fs.deleteDoc(fs.doc(db, 'games', g.id));
+    }));
     return studentItems.length;
   }
 
@@ -508,11 +652,13 @@
     let mediaHtml = '';
     if (game.thumbnail) {
       mediaHtml = `<img class="preview-img" src="${escapeHtml(game.thumbnail)}" alt="${escapeHtml(game.title)} 대표 이미지" loading="lazy" />`;
-    } else if (game.type !== 'url' && game.htmlCode) {
+    } else if (game.type !== 'url' && game.htmlCode && game.htmlCode.length <= INLINE_HTML_LIMIT) {
       mediaHtml = `<iframe class="preview-frame" data-preview-id="${escapeHtml(game.id)}" title="${escapeHtml(game.title)} 미리보기" sandbox="allow-scripts" tabindex="-1" loading="lazy"></iframe>`;
     } else {
+      const subLabel = game.type === 'url' ? 'WEB LINK' : (game.fileName ? `📄 ${escapeHtml(game.fileName)}` : 'HTML GAME');
       mediaHtml = `
         <div class="preview-url-cover">
+          <span>${subLabel}</span>
           <strong>${escapeHtml(game.title)}</strong>
         </div>
       `;
@@ -725,8 +871,20 @@
     }
 
     renderComments(game);
-    loadGameIntoFrame(game);
-    openModal('playerModal');
+    if (game.type !== 'url' && !game.htmlCode && Number(game.chunkCount || 0) > 0) {
+      $('#gameFrame').removeAttribute('src');
+      $('#gameFrame').srcdoc = '<!DOCTYPE html><html lang="ko"><body style="margin:0;background:#0d0d19;color:#e2e8f0;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;"><div>게임을 불러오는 중입니다...</div></body></html>';
+      openModal('playerModal');
+      try {
+        await ensureGameHtml(game);
+        if (state.currentGameId === gameId) loadGameIntoFrame(game);
+      } catch {
+        showToast('게임 파일을 불러오지 못했습니다.');
+      }
+    } else {
+      loadGameIntoFrame(game);
+      openModal('playerModal');
+    }
 
     if (state.serverMode) {
       try {
@@ -761,13 +919,22 @@
     $$('.mode-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.mode === mode);
     });
-    if (mode === 'url') {
-      $('#htmlInputWrap').classList.add('hidden');
-      $('#urlInputWrap').classList.remove('hidden');
+    $('#htmlInputWrap').classList.toggle('hidden', mode !== 'html');
+    $('#fileInputWrap').classList.toggle('hidden', mode !== 'file');
+    $('#urlInputWrap').classList.toggle('hidden', mode !== 'url');
+  }
+
+  function updateSelectedFileUI() {
+    const f = state.pendingFile;
+    const badge = $('#selectedFileBadge');
+    if (f && (f.name || f.keepExisting)) {
+      $('#selectedFileName').textContent = f.name ? `📄 ${f.name}` : '📄 업로드된 HTML 파일';
+      $('#selectedFileMeta').textContent = f.size
+        ? `${formatBytes(f.size)} · 코드 붙여넣기 없이 자동 업로드 준비 완료`
+        : '기존 업로드된 게임 파일이 유지됩니다 (새 파일을 선택해 교체 가능)';
+      badge.classList.remove('hidden');
     } else {
-      $('#htmlInputWrap').classList.remove('hidden');
-      $('#urlInputWrap').classList.add('hidden');
-      $('#fileDropZone').classList.toggle('hidden', mode !== 'file');
+      badge.classList.add('hidden');
     }
   }
 
@@ -1038,6 +1205,8 @@
     $('#publishError').classList.add('hidden');
     const details = form.querySelector('.optional-details');
     if (details) details.open = false;
+    state.pendingFile = { name: '', code: '', size: 0, keepExisting: false };
+    updateSelectedFileUI();
 
     if (editGame) {
       $('#publishHeading').textContent = '작품 수정 / 업데이트';
@@ -1052,6 +1221,15 @@
       if (editGame.type === 'url') {
         setSubmitMode('url');
         $('#pubUrl').value = editGame.url || '';
+      } else if (editGame.fileName || Number(editGame.chunkCount || 0) > 0) {
+        setSubmitMode('file');
+        state.pendingFile = {
+          name: editGame.fileName || `${editGame.title}.html`,
+          code: editGame.htmlCode || '',
+          size: editGame.htmlCode ? editGame.htmlCode.length : 0,
+          keepExisting: true
+        };
+        updateSelectedFileUI();
       } else {
         setSubmitMode('html');
         $('#pubHtmlCode').value = editGame.htmlCode || '';
@@ -1350,18 +1528,25 @@
     $$('.mode-btn').forEach((btn) => {
       btn.addEventListener('click', () => setSubmitMode(btn.dataset.mode));
     });
-    $('#pubFileInput').addEventListener('change', (e) => {
+    $('#pubFileInput').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        $('#pubHtmlCode').value = String(reader.result || '');
+      try {
+        const text = await file.text();
+        state.pendingFile = { name: file.name, code: text, size: file.size, keepExisting: false };
+        updateSelectedFileUI();
         if (!$('#pubTitle').value.trim()) {
           $('#pubTitle').value = file.name.replace(/\.html?$/i, '');
         }
-        showToast('HTML 파일 내용을 불러왔습니다.');
-      };
-      reader.readAsText(file, 'utf-8');
+        showToast(`${file.name} 파일이 선택되었습니다.`);
+      } catch {
+        showToast('HTML 파일을 읽지 못했습니다.');
+      }
+    });
+    $('#clearHtmlFileBtn').addEventListener('click', () => {
+      $('#pubFileInput').value = '';
+      state.pendingFile = { name: '', code: '', size: 0, keepExisting: false };
+      updateSelectedFileUI();
     });
 
     $('#pubThumbInput').addEventListener('change', async (e) => {
@@ -1387,8 +1572,12 @@
 
       const editId = $('#editGameId').value.trim();
       const type = state.submitMode === 'url' ? 'url' : 'html';
+      const isFileMode = state.submitMode === 'file';
       const rawTitle = $('#pubTitle').value.trim();
       const rawAuthor = $('#pubAuthor').value.trim();
+      const htmlCode = isFileMode
+        ? state.pendingFile.code
+        : (type === 'html' ? $('#pubHtmlCode').value : '');
       const payload = {
         title: rawTitle,
         author: rawAuthor,
@@ -1397,9 +1586,16 @@
         thumbnail: state.pendingThumbnail,
         pin: $('#pubPin').value.trim(),
         type,
-        htmlCode: type === 'html' ? $('#pubHtmlCode').value : '',
+        htmlCode,
+        fileName: isFileMode ? state.pendingFile.name : '',
+        keepExistingFile: Boolean(editId && isFileMode && state.pendingFile.keepExisting),
         url: type === 'url' ? $('#pubUrl').value.trim() : ''
       };
+
+      const submitBtn = $('#submitPublishBtn');
+      const prevBtnText = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = '업로드 중...';
 
       try {
         if (state.serverMode) {
@@ -1427,8 +1623,8 @@
           }
           await fetchGames(true);
         } else {
-          if (!rawTitle && !rawAuthor && !payload.description && !payload.thumbnail && !payload.htmlCode.trim() && !payload.url) {
-            throw new Error('게임 코드, 링크, 또는 제목 중 하나 이상을 입력해 주세요.');
+          if (!rawTitle && !rawAuthor && !payload.description && !payload.thumbnail && !payload.htmlCode.trim() && !payload.url && !payload.keepExistingFile) {
+            throw new Error('게임 코드, 파일, 링크, 또는 제목 중 하나 이상을 입력해 주세요.');
           }
           if (type === 'url' && payload.url && !/^https?:\/\//i.test(payload.url)) {
             throw new Error('http:// 또는 https:// 주소를 입력해 주세요.');
@@ -1463,6 +1659,9 @@
       } catch (err) {
         errBox.textContent = err.message;
         errBox.classList.remove('hidden');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevBtnText;
       }
     });
 

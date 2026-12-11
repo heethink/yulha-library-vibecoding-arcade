@@ -1761,12 +1761,37 @@ textarea {
 .file-drop {
   border: 1px dashed var(--line-purple);
   background: var(--drop-bg);
-  padding: 12px;
-  border-radius: 8px;
+  padding: 14px;
+  border-radius: 10px;
   display: grid;
-  gap: 6px;
+  gap: 8px;
   font-size: 13px;
-  margin-bottom: 10px;
+}
+
+.selected-file-badge {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--night);
+  border: 1px solid var(--mint-border);
+}
+
+.selected-file-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.selected-file-info strong {
+  font-size: 13.5px;
+  color: var(--mint-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .field-hint {

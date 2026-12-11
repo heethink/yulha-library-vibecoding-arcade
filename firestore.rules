@@ -31,6 +31,15 @@ rules_version = '2';
 //   - plays: int (required, >= 0, must be 0 on create; +1 only via reaction update)
 //   - createdAt: string (required, immutable after create, 1..50 chars) - ISO 8601 timestamp string
 //   - updatedAt: string (optional on update only, 1..50 chars) - ISO 8601 timestamp string
+//   - encoding: string (optional, 'plain' | 'gzip-chunks' | 'plain-chunks') - HTML payload encoding mode
+//   - chunkCount: int (optional, 0..100) - Number of chunks stored in subcollection
+//   - fileName: string (optional, 0..120 chars) - Uploaded HTML file name
+//
+// Subcollection: games/{gameId}/chunks
+// Document ID: {chunkId}
+// Fields:
+//   - index: int (required, 0..100) - Zero-based chunk sequence index
+//   - data: string (required, 1..450000 chars) - Encoded HTML chunk payload
 //
 // Subcollection: games/{gameId}/comments
 // Document ID: {commentId}
@@ -117,6 +126,32 @@ service cloud.firestore {
       ];
     }
 
+    function allowedGameCreateFields() {
+      return [
+        'title',
+        'author',
+        'grade',
+        'genre',
+        'emoji',
+        'description',
+        'controls',
+        'promptNote',
+        'thumbnail',
+        'type',
+        'htmlCode',
+        'url',
+        'pinHash',
+        'hasPin',
+        'isSample',
+        'likes',
+        'plays',
+        'createdAt',
+        'encoding',
+        'chunkCount',
+        'fileName'
+      ];
+    }
+
     function allowedGameUpdateFields() {
       return [
         'title',
@@ -137,7 +172,10 @@ service cloud.firestore {
         'likes',
         'plays',
         'createdAt',
-        'updatedAt'
+        'updatedAt',
+        'encoding',
+        'chunkCount',
+        'fileName'
       ];
     }
 
@@ -145,7 +183,7 @@ service cloud.firestore {
       return hasRequiredFields(requiredGameFields()) &&
         (isUpdate
           ? hasOnlyAllowedFields(allowedGameUpdateFields())
-          : hasOnlyAllowedFields(requiredGameFields())) &&
+          : hasOnlyAllowedFields(allowedGameCreateFields())) &&
         isValidString(data, 'title', 1, 80) &&
         isValidString(data, 'author', 1, 40) &&
         isValidString(data, 'grade', 0, 30) &&
@@ -165,7 +203,10 @@ service cloud.firestore {
         data.likes is int && data.likes >= 0 &&
         data.plays is int && data.plays >= 0 &&
         isValidString(data, 'createdAt', 1, 50) &&
-        (!isUpdate || isValidOptionalString(data, 'updatedAt', 1, 50));
+        (!isUpdate || isValidOptionalString(data, 'updatedAt', 1, 50)) &&
+        (!('encoding' in data) || (data.encoding is string && data.encoding in ['plain', 'gzip-chunks', 'plain-chunks'])) &&
+        (!('chunkCount' in data) || (data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 100)) &&
+        isValidOptionalString(data, 'fileName', 0, 120);
     }
 
     function isValidGameReactionUpdate() {
@@ -195,6 +236,13 @@ service cloud.firestore {
           'pinHash',
           'hasPin'
         ]);
+    }
+
+    function isValidChunk(data) {
+      return hasRequiredFields(['index', 'data']) &&
+        hasOnlyAllowedFields(['index', 'data']) &&
+        data.index is int && data.index >= 0 && data.index <= 100 &&
+        isValidString(data, 'data', 1, 450000);
     }
 
     function isValidComment(data) {
@@ -257,6 +305,15 @@ service cloud.firestore {
       // Only non-sample student games can be deleted (PIN verification enforced in app UI)
       allow delete: if resource.data.isSample is bool &&
         resource.data.isSample == false;
+
+      // Compressed/chunked HTML payload segments for large student games
+      match /chunks/{chunkId} {
+        allow read: if true;
+        allow create: if isValidChunk(request.resource.data);
+        allow update: if false;
+        allow delete: if !exists(/databases/$(database)/documents/games/$(gameId)) ||
+          get(/databases/$(database)/documents/games/$(gameId)).data.isSample == false;
+      }
 
       // Cheering comments on both uploaded and built-in sample games
       match /comments/{commentId} {
