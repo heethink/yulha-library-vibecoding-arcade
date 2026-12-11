@@ -1373,6 +1373,26 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
 
   let activeGuideKey = null;
 
+  async function copyTextWithFeedback(text, btn = null, toastMsg = '복사되었습니다. AI 대화창에 붙여넣어 보세요!') {
+    try {
+      await navigator.clipboard.writeText(String(text || ''));
+      if (btn) {
+        const prev = btn.dataset.origLabel || btn.textContent;
+        btn.dataset.origLabel = prev;
+        btn.textContent = '복사됨 ✓';
+        btn.classList.add('is-copied');
+        clearTimeout(btn._copyTimer);
+        btn._copyTimer = setTimeout(() => {
+          btn.textContent = btn.dataset.origLabel || '복사';
+          btn.classList.remove('is-copied');
+        }, 1600);
+      }
+      showToast(toastMsg);
+    } catch {
+      showToast('복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.');
+    }
+  }
+
   function openGuideModal(key) {
     const guide = RESOURCE_GUIDES[key];
     if (!guide) return;
@@ -1384,7 +1404,10 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
     if (Array.isArray(guide.checks)) {
       bodyEl.innerHTML = `
         <div class="guide-section-card">
-          <h3>공유 전 확인 항목</h3>
+          <div class="guide-section-head">
+            <h3>공유 전 확인 항목</h3>
+            <button type="button" class="btn btn-purple btn-copy-inline" data-copy-checklist="1">복사</button>
+          </div>
           <p>${escapeHtml(guide.desc)}</p>
           <div class="guide-checklist">
             ${guide.checks.map((item) => `
@@ -1402,9 +1425,12 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
         });
       });
     } else {
-      bodyEl.innerHTML = (guide.sections || []).map((sec) => `
+      bodyEl.innerHTML = (guide.sections || []).map((sec, idx) => `
         <section class="guide-section-card">
-          <h3>${escapeHtml(sec.heading)}</h3>
+          <div class="guide-section-head">
+            <h3>${escapeHtml(sec.heading)}</h3>
+            <button type="button" class="btn btn-purple btn-copy-inline" data-copy-section="${idx}">복사</button>
+          </div>
           <p>${escapeHtml(sec.desc)}</p>
           <pre class="guide-pre">${escapeHtml(sec.code)}</pre>
         </section>
@@ -1440,18 +1466,36 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
       const guideBtn = e.target.closest('[data-guide]');
       if (guideBtn) {
         openGuideModal(guideBtn.dataset.guide);
+        return;
+      }
+      const secCopyBtn = e.target.closest('[data-copy-section]');
+      if (secCopyBtn) {
+        const guide = RESOURCE_GUIDES[activeGuideKey];
+        const sec = guide?.sections?.[Number(secCopyBtn.dataset.copySection)];
+        if (sec && sec.code) {
+          copyTextWithFeedback(sec.code, secCopyBtn, '프롬프트가 복사되었습니다.');
+        }
+        return;
+      }
+      const chkCopyBtn = e.target.closest('[data-copy-checklist]');
+      if (chkCopyBtn) {
+        const guide = RESOURCE_GUIDES[activeGuideKey];
+        if (guide && guide.copyText) {
+          copyTextWithFeedback(guide.copyText, chkCopyBtn, '체크리스트가 복사되었습니다.');
+        }
       }
     });
 
-    $('#copyGuideBtn').addEventListener('click', async () => {
+    $('#copyGuideBtn').addEventListener('click', () => {
       const guide = RESOURCE_GUIDES[activeGuideKey];
       if (!guide || !guide.copyText) return;
-      try {
-        await navigator.clipboard.writeText(guide.copyText);
-        showToast('내용이 복사되었습니다. AI 대화창에 붙여넣어 보세요!');
-      } catch {
-        showToast('복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.');
-      }
+      copyTextWithFeedback(guide.copyText, $('#copyGuideBtn'), '전체 내용이 복사되었습니다.');
+    });
+
+    $('#copyPlayerPromptBtn').addEventListener('click', () => {
+      const text = $('#playerPromptNote').textContent.trim();
+      if (!text || text === '-') return;
+      copyTextWithFeedback(text, $('#copyPlayerPromptBtn'), '제작자 프롬프트가 복사되었습니다.');
     });
 
     $('#qrOpenBtn').addEventListener('click', openQrModal);
