@@ -1427,12 +1427,15 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
     } else {
       bodyEl.innerHTML = (guide.sections || []).map((sec, idx) => `
         <section class="guide-section-card">
-          <div class="guide-section-head">
-            <h3>${escapeHtml(sec.heading)}</h3>
-            <button type="button" class="btn btn-purple btn-copy-inline" data-copy-section="${idx}">복사</button>
-          </div>
+          <h3>${escapeHtml(sec.heading)}</h3>
           <p>${escapeHtml(sec.desc)}</p>
-          <pre class="guide-pre">${escapeHtml(sec.code)}</pre>
+          <div class="guide-code-box">
+            <div class="guide-code-bar">
+              <span class="guide-code-label">PROMPT</span>
+              <button type="button" class="btn btn-purple btn-copy-inline" data-copy-section="${idx}">복사</button>
+            </div>
+            <pre class="guide-pre">${escapeHtml(sec.code)}</pre>
+          </div>
         </section>
       `).join('');
     }

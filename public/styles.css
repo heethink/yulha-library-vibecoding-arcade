@@ -1018,12 +1018,34 @@ body {
   line-height: 1.55;
 }
 
+.guide-code-box {
+  border-radius: 10px;
+  border: 1px solid var(--line-purple);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.guide-code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--player-header-bg);
+}
+
+.guide-code-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--soft);
+}
+
 .guide-pre {
   margin: 0;
   padding: 12px 14px;
-  border-radius: 9px;
-  background: var(--panel);
-  border: 1px solid var(--line-purple);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 13px;
