@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>메이플스토리 - 헤네시스 용사의 모험</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   body {
     background: #0d1b2a; color: #f7f5ff;
     font-family: 'Noto Sans KR', -apple-system, sans-serif;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    min-height: 100dvh; padding: 8px 10px; overflow-x: hidden;
+    min-height: 100dvh; padding: 8px 10px; overflow-x: hidden; overscroll-behavior: none;
   }
   .hud {
     width: min(94vw, 560px); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 10px;
@@ -21,19 +21,19 @@
   canvas { width: 100%; height: 100%; display: block; border-radius: 12px; border: 2px solid #60a5fa; touch-action: none; }
   .controls {
     width: min(94vw, 560px); margin-top: 10px;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; touch-action: none;
   }
-  .ctrl-group { display: flex; gap: 8px; align-items: center; }
+  .ctrl-group { display: flex; gap: 8px; align-items: center; touch-action: none; }
   .pad-btn {
-    min-width: 56px; min-height: 50px; padding: 0 14px;
-    background: #1b263b; color: #f7f5ff; border: 1.5px solid #60a5fa; border-radius: 12px;
-    font-size: 15px; font-weight: 900; cursor: pointer; touch-action: none;
+    min-width: 66px; min-height: 56px; padding: 0 16px;
+    background: #1b263b; color: #f7f5ff; border: 1.5px solid #60a5fa; border-radius: 14px;
+    font-size: 17px; font-weight: 900; cursor: pointer; touch-action: none; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center;
   }
   .pad-btn:active, .pad-btn.is-pressed { background: #60a5fa; color: #0d1b2a; transform: scale(0.96); }
   .pad-btn.atk { background: #fde047; color: #1e293b; border-color: #facc15; }
   @media (max-width: 520px) {
-    .pad-btn { min-width: 50px; min-height: 46px; padding: 0 12px; font-size: 14px; }
+    .pad-btn { min-width: 62px; min-height: 54px; padding: 0 13px; font-size: 15px; }
     .overlay { padding: 14px; gap: 8px; }
     h1 { font-size: 19px; }
     p { font-size: 12.5px; }
@@ -246,10 +246,28 @@ window.addEventListener('keydown', e => {
   if (e.key === ' ' || e.key === 'z' || e.key === 'Z') attack();
 });
 window.addEventListener('keyup', e => { keys[e.key] = false; });
-document.querySelectorAll('.pad-btn[data-key]').forEach(el => {
+const moveGroup = document.querySelector('.ctrl-group');
+const moveBtns = Array.from(document.querySelectorAll('.pad-btn[data-key]'));
+function syncMoveTouches(touches) {
+  const active = new Set();
+  for (let i = 0; i < touches.length; i++) {
+    const hit = document.elementFromPoint(touches[i].clientX, touches[i].clientY)?.closest('.pad-btn[data-key]');
+    if (hit && hit.dataset.key) active.add(hit.dataset.key);
+  }
+  moveBtns.forEach(el => {
+    const on = active.has(el.dataset.key);
+    keys[el.dataset.key] = on;
+    el.classList.toggle('is-pressed', on);
+  });
+}
+moveGroup.addEventListener('touchstart', e => { e.preventDefault(); syncMoveTouches(e.touches); }, { passive: false });
+moveGroup.addEventListener('touchmove', e => { e.preventDefault(); syncMoveTouches(e.touches); }, { passive: false });
+moveGroup.addEventListener('touchend', e => { e.preventDefault(); syncMoveTouches(e.touches); }, { passive: false });
+moveGroup.addEventListener('touchcancel', e => { e.preventDefault(); syncMoveTouches(e.touches); }, { passive: false });
+moveBtns.forEach(el => {
   const k = el.dataset.key;
-  const down = e => { e.preventDefault(); keys[k] = true; el.classList.add('is-pressed'); };
-  const up = () => { keys[k] = false; el.classList.remove('is-pressed'); };
+  const down = e => { if (e.pointerType === 'touch') return; e.preventDefault(); keys[k] = true; el.classList.add('is-pressed'); };
+  const up = e => { if (e.pointerType === 'touch') return; keys[k] = false; el.classList.remove('is-pressed'); };
   el.addEventListener('pointerdown', down);
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);

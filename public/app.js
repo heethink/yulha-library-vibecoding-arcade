@@ -1687,25 +1687,61 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
       const pad = $('#mobileTouchPad');
       setTouchPadVisible(pad.classList.contains('hidden'));
     });
-    $$('#mobileTouchPad [data-vkey]').forEach((btn) => {
+    const vpadEl = $('#mobileTouchPad');
+    const vpadBtns = $$('#mobileTouchPad [data-vkey]');
+    const activeVpadKeys = new Map();
+    const setVpadState = (btn, shouldPress) => {
       const key = btn.dataset.vkey;
       const code = btn.dataset.vcode;
       const keyCode = Number(btn.dataset.vkc || 0);
-      let active = false;
-      const press = (e) => {
-        e.preventDefault();
-        if (active) return;
-        active = true;
+      const wasPressed = Boolean(activeVpadKeys.get(btn));
+      if (shouldPress && !wasPressed) {
+        activeVpadKeys.set(btn, true);
         btn.classList.add('is-pressed');
         dispatchVirtualKey('keydown', key, code, keyCode);
-      };
-      const release = () => {
-        if (!active) return;
-        active = false;
+      } else if (!shouldPress && wasPressed) {
+        activeVpadKeys.set(btn, false);
         btn.classList.remove('is-pressed');
         dispatchVirtualKey('keyup', key, code, keyCode);
+      }
+    };
+    const syncVpadTouches = (touches) => {
+      const hitBtns = new Set();
+      for (let i = 0; i < touches.length; i++) {
+        const hit = document.elementFromPoint(touches[i].clientX, touches[i].clientY)?.closest('#mobileTouchPad [data-vkey]');
+        if (hit) hitBtns.add(hit);
+      }
+      vpadBtns.forEach((btn) => setVpadState(btn, hitBtns.has(btn)));
+    };
+    if (vpadEl) {
+      vpadEl.addEventListener('touchstart', (e) => {
+        if (!e.target.closest('[data-vkey]')) return;
+        e.preventDefault();
+        syncVpadTouches(e.touches);
+      }, { passive: false });
+      vpadEl.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        syncVpadTouches(e.touches);
+      }, { passive: false });
+      vpadEl.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        syncVpadTouches(e.touches);
+      }, { passive: false });
+      vpadEl.addEventListener('touchcancel', (e) => {
+        e.preventDefault();
+        syncVpadTouches(e.touches);
+      }, { passive: false });
+    }
+    vpadBtns.forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') return;
+        e.preventDefault();
+        setVpadState(btn, true);
+      });
+      const release = (e) => {
+        if (e && e.pointerType === 'touch') return;
+        setVpadState(btn, false);
       };
-      btn.addEventListener('pointerdown', press);
       btn.addEventListener('pointerup', release);
       btn.addEventListener('pointercancel', release);
       btn.addEventListener('pointerleave', release);

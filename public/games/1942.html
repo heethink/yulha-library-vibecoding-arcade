@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>1942 스카이 에이스</title>
 <style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body{margin:0;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#020617;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;padding:8px 10px;user-select:none;overflow-x:hidden}
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  body{margin:0;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#020617;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;padding:8px 10px;overflow-x:hidden;overscroll-behavior:none}
   .hud{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:100%;max-width:440px;margin-bottom:8px;font-weight:800;font-size:12.5px}
   .pill{background:rgba(255,255,255,0.12);padding:5px 11px;border-radius:999px;border:1px solid rgba(255,255,255,0.15)}
   .wrap{position:relative;width:100%;max-width:440px;border-radius:18px;overflow:hidden;border:3px solid #38bdf8;box-shadow:0 16px 36px rgba(0,0,0,0.5)}
   canvas{display:block;width:100%;height:auto;background:#0c4a6e;touch-action:none}
   .story-bar{width:100%;max-width:440px;margin-top:8px;background:rgba(15,23,42,0.94);border:1.5px solid #38bdf8;border-radius:12px;padding:8px 12px;font-size:12.5px;display:flex;align-items:center;gap:10px}
   .tag{background:#0284c7;color:#fff;font-weight:900;padding:3px 9px;border-radius:999px;white-space:nowrap;font-size:11.5px}
-  .pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;max-width:440px;margin-top:8px}
-  .pad button{min-height:46px;padding:10px 0;border:none;border-radius:12px;background:#0369a1;color:#fff;font-weight:900;font-size:16px;cursor:pointer;touch-action:none}
-  .pad button:active{background:#38bdf8;color:#020617;transform:scale(0.96)}
+  .pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;max-width:440px;margin-top:8px;touch-action:none}
+  .pad button{min-height:54px;padding:10px 0;border:none;border-radius:14px;background:#0369a1;color:#fff;font-weight:900;font-size:19px;cursor:pointer;touch-action:none}
+  .pad button:active,.pad button.is-pressed{background:#38bdf8;color:#020617;transform:scale(0.96)}
   .overlay{position:absolute;inset:0;background:rgba(2,6,23,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:22px}
   .btn{padding:11px 26px;border:none;border-radius:999px;background:linear-gradient(135deg,#0ea5e9,#ef4444);color:#fff;font-weight:900;font-size:15px;cursor:pointer;touch-action:manipulation}
 </style>
@@ -95,10 +95,30 @@
   });
   window.addEventListener('keyup', e => { keys[e.key] = false; });
 
+  const padEl = document.querySelector('.pad');
+  const padMap = { bl: 'ArrowLeft', br: 'ArrowRight', bu: 'ArrowUp', bd: 'ArrowDown' };
+  const padBtns = Object.keys(padMap).map(id => document.getElementById(id));
+  const syncPadTouches = touches => {
+    const active = new Set();
+    for (let i = 0; i < touches.length; i++) {
+      const hit = document.elementFromPoint(touches[i].clientX, touches[i].clientY)?.closest('.pad button');
+      if (hit && padMap[hit.id]) active.add(padMap[hit.id]);
+    }
+    padBtns.forEach(el => {
+      const k = padMap[el.id];
+      const on = active.has(k);
+      keys[k] = on;
+      el.classList.toggle('is-pressed', on);
+    });
+  };
+  padEl.addEventListener('touchstart', e => { e.preventDefault(); syncPadTouches(e.touches); }, { passive: false });
+  padEl.addEventListener('touchmove', e => { e.preventDefault(); syncPadTouches(e.touches); }, { passive: false });
+  padEl.addEventListener('touchend', e => { e.preventDefault(); syncPadTouches(e.touches); }, { passive: false });
+  padEl.addEventListener('touchcancel', e => { e.preventDefault(); syncPadTouches(e.touches); }, { passive: false });
   const bind = (id, key) => {
     const el = document.getElementById(id);
-    el.onpointerdown = e => { e.preventDefault(); keys[key] = true; };
-    el.onpointerup = el.onpointerleave = el.onpointercancel = () => { keys[key] = false; };
+    el.onpointerdown = e => { if (e.pointerType === 'touch') return; e.preventDefault(); keys[key] = true; el.classList.add('is-pressed'); };
+    el.onpointerup = el.onpointerleave = el.onpointercancel = e => { if (e.pointerType === 'touch') return; keys[key] = false; el.classList.remove('is-pressed'); };
   };
   bind('bl', 'ArrowLeft'); bind('br', 'ArrowRight'); bind('bu', 'ArrowUp'); bind('bd', 'ArrowDown');
 

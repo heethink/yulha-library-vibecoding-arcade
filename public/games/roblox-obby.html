@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>타워 오비 점프 대모험</title>
 <style>
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0f172a;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;padding:8px 10px;user-select:none;overflow-x:hidden}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  body{margin:0;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0f172a;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;padding:8px 10px;overflow-x:hidden;overscroll-behavior:none}
   .hud{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:100%;max-width:640px;margin-bottom:8px;font-weight:800;font-size:12.5px}
   .pill{background:rgba(255,255,255,0.12);padding:5px 11px;border-radius:999px;border:1px solid rgba(255,255,255,0.16)}
   .wrap{position:relative;width:100%;max-width:640px;border-radius:18px;overflow:hidden;border:3px solid #38bdf8;box-shadow:0 16px 36px rgba(0,0,0,0.45)}
   canvas{display:block;width:100%;height:auto;background:#1e293b;touch-action:none}
   .story-bar{width:100%;max-width:640px;margin-top:8px;background:rgba(15,23,42,0.92);border:1.5px solid #38bdf8;border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:10px;font-size:12.5px}
   .npc-tag{background:#0284c7;color:#fff;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap;font-size:11.5px}
-  .pad{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;max-width:640px;margin-top:8px}
-  .pad-move{display:flex;gap:8px}
-  .pad button{min-width:62px;min-height:50px;padding:10px 20px;border-radius:14px;background:#1e293b;color:#fff;font-weight:900;font-size:16px;cursor:pointer;border:1.5px solid #475569;touch-action:none}
-  .pad button:active{background:#38bdf8;color:#0f172a;transform:scale(0.96)}
-  .pad .pad-jump{background:#0284c7;border-color:#7dd3fc;min-width:110px}
+  .pad{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;max-width:640px;margin-top:8px;touch-action:none}
+  .pad-move{display:flex;gap:8px;touch-action:none}
+  .pad button{min-width:72px;min-height:56px;padding:10px 20px;border-radius:14px;background:#1e293b;color:#fff;font-weight:900;font-size:19px;cursor:pointer;border:1.5px solid #475569;touch-action:none}
+  .pad button:active,.pad button.is-pressed{background:#38bdf8;color:#0f172a;transform:scale(0.96)}
+  .pad .pad-jump{background:#0284c7;border-color:#7dd3fc;min-width:124px;font-size:16px}
   .overlay{position:absolute;inset:0;background:rgba(15,23,42,0.86);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px}
   .btn{min-height:44px;padding:11px 26px;border:none;border-radius:999px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 6px 16px rgba(14,165,233,0.4);touch-action:manipulation}
   @media (max-width:520px){
@@ -177,12 +177,29 @@
     if (e.key === 'ArrowRight') keys.r = false;
   });
 
-  const bindHold = (el, k) => {
-    el.onpointerdown = e => { e.preventDefault(); keys[k] = true; };
-    el.onpointerup = el.onpointerleave = el.onpointercancel = () => { keys[k] = false; };
+  const moveEl = document.querySelector('.pad-move');
+  const bl = document.getElementById('bl'), br = document.getElementById('br');
+  const syncMoveTouches = touches => {
+    let lOn = false, rOn = false;
+    for (let i = 0; i < touches.length; i++) {
+      const hit = document.elementFromPoint(touches[i].clientX, touches[i].clientY);
+      if (hit === bl) lOn = true;
+      if (hit === br) rOn = true;
+    }
+    keys.l = lOn; keys.r = rOn;
+    bl.classList.toggle('is-pressed', lOn);
+    br.classList.toggle('is-pressed', rOn);
   };
-  bindHold(document.getElementById('bl'), 'l');
-  bindHold(document.getElementById('br'), 'r');
+  moveEl.addEventListener('touchstart', e => { e.preventDefault(); syncMoveTouches(e.touches); }, { passive: false });
+  moveEl.addEventListener('touchmove', e => { e.preventDefault(); syncMoveTouches(e.touches); }, { passive: false });
+  moveEl.addEventListener('touchend', e => { e.preventDefault(); syncMoveTouches(e.touches); }, { passive: false });
+  moveEl.addEventListener('touchcancel', e => { e.preventDefault(); syncMoveTouches(e.touches); }, { passive: false });
+  const bindHold = (el, k) => {
+    el.onpointerdown = e => { if (e.pointerType === 'touch') return; e.preventDefault(); keys[k] = true; el.classList.add('is-pressed'); };
+    el.onpointerup = el.onpointerleave = el.onpointercancel = e => { if (e.pointerType === 'touch') return; keys[k] = false; el.classList.remove('is-pressed'); };
+  };
+  bindHold(bl, 'l');
+  bindHold(br, 'r');
   document.getElementById('bj').onpointerdown = e => { e.preventDefault(); jump(); };
 
   function drawAvatar(x, y) {

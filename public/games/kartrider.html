@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>카트라이더 - 그랑프리 챔피언십</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   body {
     background: #0d0d19; color: #f7f5ff;
     font-family: 'Noto Sans KR', -apple-system, sans-serif;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    min-height: 100dvh; padding: 8px 10px; overflow-x: hidden;
+    min-height: 100dvh; padding: 8px 10px; overflow-x: hidden; overscroll-behavior: none;
   }
   .hud {
     width: min(94vw, 560px); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 10px;
@@ -21,22 +21,27 @@
   canvas { width: 100%; height: 100%; display: block; border-radius: 12px; border: 2px solid #ad97ff; touch-action: none; }
   .controls {
     width: min(94vw, 560px); margin-top: 10px;
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; touch-action: none;
   }
-  .ctrl-group { display: flex; gap: 6px; align-items: center; }
+  .steer-group { display: flex; gap: 8px; align-items: center; touch-action: none; }
+  .pedal-cluster { display: grid; gap: 6px; min-width: 158px; }
+  .pedal-sub-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .drive-btn {
-    min-width: 54px; min-height: 50px; padding: 0 13px;
-    background: #1b1930; color: #f7f5ff; border: 1.5px solid #ad97ff; border-radius: 12px;
-    font-size: 14px; font-weight: 900; cursor: pointer; touch-action: none; white-space: nowrap;
+    min-width: 64px; min-height: 58px; padding: 0 14px;
+    background: #1b1930; color: #f7f5ff; border: 1.5px solid #ad97ff; border-radius: 14px;
+    font-size: 18px; font-weight: 900; cursor: pointer; touch-action: none; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center;
   }
+  .drive-btn.sub { min-width: 0; min-height: 42px; padding: 0 10px; font-size: 13px; border-radius: 10px; }
   .drive-btn:active, .drive-btn.is-pressed { background: #ad97ff; color: #0d0d19; transform: scale(0.96); }
-  .drive-btn.accel { background: #b5fa78; color: #192310; border-color: #9ae85b; min-width: 68px; }
+  .drive-btn.accel { width: 100%; min-height: 54px; background: #b5fa78; color: #192310; border-color: #9ae85b; font-size: 16px; }
   .drive-btn.boost { background: #38bdf8; color: #082f49; border-color: #7dd3fc; }
   @media (max-width: 520px) {
-    .ctrl-group { gap: 5px; }
-    .drive-btn { min-width: 44px; min-height: 46px; padding: 0 9px; font-size: 12px; }
-    .drive-btn.accel { min-width: 56px; }
+    .steer-group { gap: 7px; }
+    .drive-btn { min-width: 58px; min-height: 58px; font-size: 19px; }
+    .pedal-cluster { min-width: 150px; }
+    .drive-btn.sub { min-height: 40px; font-size: 12.5px; }
+    .drive-btn.accel { min-height: 52px; font-size: 15px; }
     .banner { font-size: 11px; padding: 4px 10px; max-width: 92%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .overlay { padding: 14px; gap: 8px; }
     h1 { font-size: 19px; }
@@ -80,13 +85,15 @@
     </div>
   </div>
   <div class="controls" aria-label="모바일 터치 조작">
-    <div class="ctrl-group">
+    <div class="steer-group" id="steerGroup">
       <button type="button" class="drive-btn" data-key="ArrowLeft" aria-label="좌회전">◀</button>
       <button type="button" class="drive-btn" data-key="ArrowRight" aria-label="우회전">▶</button>
     </div>
-    <div class="ctrl-group">
-      <button type="button" class="drive-btn" data-key="ArrowDown">▼ 후진</button>
-      <button type="button" class="drive-btn boost" id="boostBtn">⚡ 부스터</button>
+    <div class="pedal-cluster">
+      <div class="pedal-sub-row">
+        <button type="button" class="drive-btn sub" data-key="ArrowDown">▼ 후진</button>
+        <button type="button" class="drive-btn sub boost" id="boostBtn">⚡ 부스터</button>
+      </div>
       <button type="button" class="drive-btn accel" data-key="ArrowUp">▲ 가속</button>
     </div>
   </div>
@@ -194,10 +201,32 @@ window.addEventListener('keydown', e => {
   if (e.key === ' ' && run && car.nitro >= 40) { car.nitro -= 40; boostTimer = 60; }
 });
 window.addEventListener('keyup', e => { keys[e.key] = false; });
-document.querySelectorAll('.drive-btn[data-key]').forEach(el => {
+const touchHoldBtns = Array.from(document.querySelectorAll('.drive-btn[data-key]'));
+const controlsEl = document.querySelector('.controls');
+function syncDriveTouches(touches) {
+  const active = new Set();
+  for (let i = 0; i < touches.length; i++) {
+    const hit = document.elementFromPoint(touches[i].clientX, touches[i].clientY)?.closest('.drive-btn[data-key]');
+    if (hit && hit.dataset.key) active.add(hit.dataset.key);
+  }
+  touchHoldBtns.forEach(el => {
+    const on = active.has(el.dataset.key);
+    keys[el.dataset.key] = on;
+    el.classList.toggle('is-pressed', on);
+  });
+}
+controlsEl.addEventListener('touchstart', e => {
+  if (e.target.closest('#boostBtn')) return;
+  e.preventDefault();
+  syncDriveTouches(e.touches);
+}, { passive: false });
+controlsEl.addEventListener('touchmove', e => { e.preventDefault(); syncDriveTouches(e.touches); }, { passive: false });
+controlsEl.addEventListener('touchend', e => { e.preventDefault(); syncDriveTouches(e.touches); }, { passive: false });
+controlsEl.addEventListener('touchcancel', e => { e.preventDefault(); syncDriveTouches(e.touches); }, { passive: false });
+touchHoldBtns.forEach(el => {
   const k = el.dataset.key;
-  const down = e => { e.preventDefault(); keys[k] = true; el.classList.add('is-pressed'); };
-  const up = () => { keys[k] = false; el.classList.remove('is-pressed'); };
+  const down = e => { if (e.pointerType === 'touch') return; e.preventDefault(); keys[k] = true; el.classList.add('is-pressed'); };
+  const up = e => { if (e.pointerType === 'touch') return; keys[k] = false; el.classList.remove('is-pressed'); };
   el.addEventListener('pointerdown', down);
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);

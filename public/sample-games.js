@@ -12,17 +12,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>코스믹 슈터</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-  body { background: #0d0d19; color: #f7f5ff; font-family: 'Noto Sans KR', -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; padding: 8px 10px; overflow-x: hidden; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  body { background: #0d0d19; color: #f7f5ff; font-family: 'Noto Sans KR', -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; padding: 8px 10px; overflow-x: hidden; overscroll-behavior: none; }
   .hud { width: min(92vw, 520px); display: flex; justify-content: space-between; align-items: center; background: #151526; border: 1px solid #2a2940; border-radius: 10px; padding: 9px 14px; margin-bottom: 8px; font-size: 13.5px; font-weight: 700; }
   .mint { color: #b5fa78; } .lav { color: #ad97ff; }
   .wrap { position: relative; width: min(92vw, 520px); aspect-ratio: 520 / 420; }
   canvas { width: 100%; height: 100%; display: block; background: radial-gradient(circle at 50% 35%, #1d1538, #0b0b16 80%); border: 1px solid #4a3b69; border-radius: 12px; touch-action: none; }
-  .pad { width: min(92vw, 520px); display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; }
-  .pad-move { display: flex; gap: 8px; }
-  .pad button { min-width: 60px; min-height: 48px; padding: 0 18px; border-radius: 12px; background: #1c1934; color: #f7f5ff; border: 1.5px solid #ad97ff; font-size: 16px; font-weight: 900; cursor: pointer; touch-action: none; }
-  .pad button:active { background: #ad97ff; color: #0d0d19; transform: scale(0.96); }
-  .pad .fire-btn { background: #b5fa78; color: #192310; border-color: #9ae85b; }
+  .pad { width: min(92vw, 520px); display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; touch-action: none; }
+  .pad-move { display: flex; gap: 8px; touch-action: none; }
+  .pad button { min-width: 68px; min-height: 54px; padding: 0 18px; border-radius: 14px; background: #1c1934; color: #f7f5ff; border: 1.5px solid #ad97ff; font-size: 18px; font-weight: 900; cursor: pointer; touch-action: none; }
+  .pad button:active, .pad button.is-pressed { background: #ad97ff; color: #0d0d19; transform: scale(0.96); }
+  .pad .fire-btn { background: #b5fa78; color: #192310; border-color: #9ae85b; min-width: 98px; font-size: 16px; }
   .overlay { position: absolute; inset: 0; border-radius: 12px; background: rgba(13, 13, 25, 0.88); backdrop-filter: blur(4px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; gap: 12px; }
   .overlay.hidden { display: none; }
   h1 { font-size: 24px; color: #ad97ff; font-weight: 900; }
@@ -85,7 +85,13 @@ c.addEventListener('pointerdown', e => { if (!run) return; e.preventDefault(); d
 c.addEventListener('pointermove', e => { if (run && dragShip) { e.preventDefault(); moveShipTo(e.clientX); } });
 window.addEventListener('pointerup', () => { dragShip = false; });
 window.addEventListener('pointercancel', () => { dragShip = false; });
-function holdKey(id, k) { const el = document.getElementById(id); el.onpointerdown = e => { e.preventDefault(); keys[k] = true; }; el.onpointerup = el.onpointerleave = el.onpointercancel = () => { keys[k] = false; }; }
+const moveEl = document.querySelector('.pad-move'), bl = document.getElementById('bl'), br = document.getElementById('br');
+function syncLR(touches) { let l = false, r = false; for (let i = 0; i < touches.length; i++) { const h = document.elementFromPoint(touches[i].clientX, touches[i].clientY); if (h === bl) l = true; if (h === br) r = true; } keys.ArrowLeft = l; keys.ArrowRight = r; bl.classList.toggle('is-pressed', l); br.classList.toggle('is-pressed', r); }
+moveEl.addEventListener('touchstart', e => { e.preventDefault(); syncLR(e.touches); }, { passive: false });
+moveEl.addEventListener('touchmove', e => { e.preventDefault(); syncLR(e.touches); }, { passive: false });
+moveEl.addEventListener('touchend', e => { e.preventDefault(); syncLR(e.touches); }, { passive: false });
+moveEl.addEventListener('touchcancel', e => { e.preventDefault(); syncLR(e.touches); }, { passive: false });
+function holdKey(id, k) { const el = document.getElementById(id); el.onpointerdown = e => { if (e.pointerType === 'touch') return; e.preventDefault(); keys[k] = true; el.classList.add('is-pressed'); }; el.onpointerup = el.onpointerleave = el.onpointercancel = e => { if (e.pointerType === 'touch') return; keys[k] = false; el.classList.remove('is-pressed'); }; }
 holdKey('bl', 'ArrowLeft'); holdKey('br', 'ArrowRight');
 document.getElementById('bf').onpointerdown = e => { e.preventDefault(); if (run) fire(); };
 btn.addEventListener('click', () => { reset(); ov.classList.add('hidden'); run = true; loop(); });
@@ -100,14 +106,14 @@ btn.addEventListener('click', () => { reset(); ov.classList.add('hidden'); run =
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>민트 점프</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-  body { background: #0d0d19; color: #f7f5ff; font-family: 'Noto Sans KR', -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; padding: 8px 10px; overflow-x: hidden; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  body { background: #0d0d19; color: #f7f5ff; font-family: 'Noto Sans KR', -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; padding: 8px 10px; overflow-x: hidden; overscroll-behavior: none; }
   .hud { width: min(92vw, 520px); display: flex; justify-content: space-between; background: #151526; border: 1px solid #2a2940; border-radius: 10px; padding: 9px 14px; margin-bottom: 8px; font-weight: 700; font-size: 13.5px; }
   .wrap { position: relative; width: min(92vw, 520px); aspect-ratio: 520 / 420; }
   canvas { width: 100%; height: 100%; display: block; border-radius: 12px; border: 1px solid #3f5441; background: linear-gradient(180deg, #10201d 0%, #0d1616 100%); touch-action: none; }
-  .pad { width: min(92vw, 520px); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-  .pad button { min-height: 48px; padding: 0 16px; border-radius: 12px; background: #162a25; color: #b5fa78; border: 1.5px solid #3f5441; font-size: 16px; font-weight: 900; cursor: pointer; touch-action: none; }
-  .pad button:active { background: #b5fa78; color: #192310; transform: scale(0.97); }
+  .pad { width: min(92vw, 520px); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; touch-action: none; }
+  .pad button { min-height: 56px; padding: 0 16px; border-radius: 14px; background: #162a25; color: #b5fa78; border: 1.5px solid #3f5441; font-size: 17px; font-weight: 900; cursor: pointer; touch-action: none; }
+  .pad button:active, .pad button.is-pressed { background: #b5fa78; color: #192310; transform: scale(0.97); }
   .overlay { position: absolute; inset: 0; border-radius: 12px; background: rgba(13, 13, 25, 0.88); backdrop-filter: blur(4px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; gap: 12px; }
   .overlay.hidden { display: none; }
   h1 { font-size: 24px; color: #b5fa78; font-weight: 900; } p { font-size: 13.5px; color: #b8b6cd; max-width: 320px; line-height: 1.5; }
@@ -150,7 +156,13 @@ c.addEventListener('pointerdown', e => { if (!run) return; e.preventDefault(); d
 c.addEventListener('pointermove', e => { if (run && dragJump) { e.preventDefault(); steerTo(e.clientX); } });
 window.addEventListener('pointerup', () => { dragJump = false; });
 window.addEventListener('pointercancel', () => { dragJump = false; });
-function holdKey(id, k) { const el = document.getElementById(id); el.onpointerdown = e => { e.preventDefault(); keys[k] = true; }; el.onpointerup = el.onpointerleave = el.onpointercancel = () => { keys[k] = false; }; }
+const padEl = document.querySelector('.pad'), bl = document.getElementById('bl'), br = document.getElementById('br');
+function syncLR(touches) { let l = false, r = false; for (let i = 0; i < touches.length; i++) { const h = document.elementFromPoint(touches[i].clientX, touches[i].clientY); if (h === bl) l = true; if (h === br) r = true; } keys.ArrowLeft = l; keys.ArrowRight = r; bl.classList.toggle('is-pressed', l); br.classList.toggle('is-pressed', r); }
+padEl.addEventListener('touchstart', e => { e.preventDefault(); syncLR(e.touches); }, { passive: false });
+padEl.addEventListener('touchmove', e => { e.preventDefault(); syncLR(e.touches); }, { passive: false });
+padEl.addEventListener('touchend', e => { e.preventDefault(); syncLR(e.touches); }, { passive: false });
+padEl.addEventListener('touchcancel', e => { e.preventDefault(); syncLR(e.touches); }, { passive: false });
+function holdKey(id, k) { const el = document.getElementById(id); el.onpointerdown = e => { if (e.pointerType === 'touch') return; e.preventDefault(); keys[k] = true; el.classList.add('is-pressed'); }; el.onpointerup = el.onpointerleave = el.onpointercancel = e => { if (e.pointerType === 'touch') return; keys[k] = false; el.classList.remove('is-pressed'); }; }
 holdKey('bl', 'ArrowLeft'); holdKey('br', 'ArrowRight');
 btn.addEventListener('click', () => { init(); ov.classList.add('hidden'); run = true; loop(); });
 </script>
@@ -164,13 +176,13 @@ btn.addEventListener('click', () => { init(); ov.classList.add('hidden'); run = 
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>네온 미로</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-  body { background: #0d0d19; color: #f7f5ff; font-family: 'Noto Sans KR', -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; padding: 8px 10px; overflow-x: hidden; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  body { background: #0d0d19; color: #f7f5ff; font-family: 'Noto Sans KR', -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; padding: 8px 10px; overflow-x: hidden; overscroll-behavior: none; }
   .hud { width: min(92vw, 440px); display: flex; justify-content: space-between; background: #151526; border: 1px solid #2a2940; border-radius: 10px; padding: 9px 14px; margin-bottom: 8px; font-weight: 700; font-size: 13.5px; }
   .wrap { position: relative; width: min(92vw, 440px); aspect-ratio: 440 / 396; }
   canvas { width: 100%; height: 100%; display: block; background: #140f24; border: 1px solid #6b3b75; border-radius: 12px; touch-action: none; }
-  .dpad { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(2, 44px); gap: 6px; margin-top: 10px; }
-  .dpad button { background: #1b1530; color: #f7f5ff; border: 1.5px solid #ad97ff; border-radius: 10px; padding: 0; font-size: 17px; font-weight: 900; cursor: pointer; touch-action: none; display: inline-flex; align-items: center; justify-content: center; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(2, 50px); gap: 7px; margin-top: 10px; touch-action: none; }
+  .dpad button { background: #1b1530; color: #f7f5ff; border: 1.5px solid #ad97ff; border-radius: 12px; padding: 0; font-size: 19px; font-weight: 900; cursor: pointer; touch-action: none; display: inline-flex; align-items: center; justify-content: center; }
   .dpad button:active { background: #ad97ff; color: #0d0d19; transform: scale(0.95); }
   .du { grid-column: 2; grid-row: 1; } .dl { grid-column: 1; grid-row: 2; } .dd { grid-column: 2; grid-row: 2; } .dr { grid-column: 3; grid-row: 2; }
   .overlay { position: absolute; inset: 0; border-radius: 12px; background: rgba(13, 13, 25, 0.9); backdrop-filter: blur(4px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; gap: 12px; }

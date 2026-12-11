@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>몬스터 배틀 챔피언</title>
 <style>
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#1e3a8a,#0f172a);font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;padding:10px;overflow-x:hidden}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#1e3a8a,#0f172a);font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;padding:10px;overflow-x:hidden;overscroll-behavior:none}
   .arena{width:100%;max-width:580px;background:#f8fafc;color:#0f172a;border-radius:20px;padding:14px;border:4px solid #fbbf24;box-shadow:0 20px 44px rgba(0,0,0,0.45)}
   .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
   .stage-pill{background:#eff6ff;color:#1d4ed8;border:1.5px solid #93c5fd;padding:5px 12px;border-radius:999px;font-weight:900;font-size:12.5px}
@@ -24,7 +24,7 @@
   .story{margin:10px 0 8px;background:#fef9c3;border:1.5px solid #fde047;border-radius:12px;padding:8px 12px;font-size:12.5px;font-weight:700;color:#713f12}
   .log{background:#0f172a;color:#e2e8f0;border-radius:12px;padding:10px 12px;min-height:48px;margin-bottom:10px;font-size:13.5px;line-height:1.45}
   .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  button{min-height:46px;padding:11px 8px;border-radius:12px;border:none;font-weight:900;font-size:14px;cursor:pointer;color:#fff;transition:transform 0.1s;touch-action:manipulation}
+  button{min-height:52px;padding:12px 10px;border-radius:14px;border:none;font-weight:900;font-size:14px;cursor:pointer;color:#fff;transition:transform 0.1s;touch-action:manipulation}
   button:active{transform:scale(0.97)}
   button:disabled{opacity:0.45;cursor:not-allowed}
   .b1{background:#f59e0b}.b2{background:#ef4444}.b3{background:#22c55e}.b4{background:#6366f1}
@@ -35,7 +35,7 @@
     .card{padding:8px 6px}
     .sprite-box{height:66px}
     .name{font-size:13px}
-    button{font-size:13px;min-height:44px}
+    button{font-size:13.5px;min-height:50px}
   }
 </style>
 </head>

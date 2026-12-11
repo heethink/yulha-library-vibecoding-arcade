@@ -5,22 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>마인크래프트 - 스티브의 블록 탐험</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   body {
     background: #141923; color: #f7f5ff;
     font-family: 'Noto Sans KR', -apple-system, sans-serif;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    min-height: 100dvh; padding: 8px 10px; overflow-x: hidden;
+    min-height: 100dvh; padding: 8px 10px; overflow-x: hidden; overscroll-behavior: none;
   }
   .hotbar {
     width: min(94vw, 540px); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px;
     background: #1e293b; border: 1px solid #475569; border-radius: 10px;
     padding: 8px 10px; margin-bottom: 8px;
   }
-  .slots { display: flex; gap: 5px; flex-wrap: wrap; }
+  .slots { display: flex; gap: 6px; flex-wrap: wrap; }
   .slot {
     border: 2px solid #475569; background: #0f172a; color: #e2e8f0;
-    padding: 5px 9px; min-height: 34px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    padding: 6px 11px; min-height: 40px; border-radius: 9px; font-size: 13px; font-weight: 700;
     cursor: pointer; touch-action: manipulation;
   }
   .slot.active { border-color: #b5fa78; color: #b5fa78; background: #1e293b; }
@@ -29,20 +29,21 @@
   canvas { width: 100%; height: 100%; display: block; border-radius: 12px; border: 2px solid #64748b; cursor: crosshair; touch-action: none; }
   .controls {
     width: min(94vw, 540px); margin-top: 10px;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; touch-action: none;
   }
-  .ctrl-group { display: flex; gap: 8px; align-items: center; }
+  .ctrl-group { display: flex; gap: 8px; align-items: center; touch-action: none; }
   .pad-btn {
-    min-width: 58px; min-height: 48px; padding: 0 16px;
-    background: #1e293b; color: #f7f5ff; border: 1.5px solid #64748b; border-radius: 12px;
-    font-size: 15px; font-weight: 900; cursor: pointer; touch-action: none;
+    min-width: 68px; min-height: 54px; padding: 0 18px;
+    background: #1e293b; color: #f7f5ff; border: 1.5px solid #64748b; border-radius: 14px;
+    font-size: 18px; font-weight: 900; cursor: pointer; touch-action: none; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center;
   }
   .pad-btn:active, .pad-btn.is-pressed { background: #b5fa78; color: #192310; border-color: #b5fa78; transform: scale(0.96); }
-  .pad-btn.jump { background: #38bdf8; color: #082f49; border-color: #7dd3fc; }
+  .pad-btn.jump { background: #38bdf8; color: #082f49; border-color: #7dd3fc; min-width: 112px; font-size: 16px; }
   @media (max-width: 520px) {
     .banner { font-size: 11px; padding: 4px 10px; white-space: nowrap; max-width: 94%; overflow: hidden; text-overflow: ellipsis; }
-    .pad-btn { min-width: 52px; min-height: 46px; font-size: 14px; }
+    .pad-btn { min-width: 64px; min-height: 54px; font-size: 17px; }
+    .pad-btn.jump { min-width: 106px; font-size: 15px; }
   }
   .banner {
     position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
@@ -181,10 +182,28 @@ window.addEventListener('keydown', e => {
   if ((e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') && steve.grounded) steve.vy = -9.5;
 });
 window.addEventListener('keyup', e => { keys[e.key] = false; });
-document.querySelectorAll('.pad-btn[data-key]').forEach(el => {
+const moveGroup = document.querySelector('.ctrl-group');
+const moveBtns = Array.from(document.querySelectorAll('.pad-btn[data-key]'));
+function syncMoveTouches(touches) {
+  const active = new Set();
+  for (let i = 0; i < touches.length; i++) {
+    const hit = document.elementFromPoint(touches[i].clientX, touches[i].clientY)?.closest('.pad-btn[data-key]');
+    if (hit && hit.dataset.key) active.add(hit.dataset.key);
+  }
+  moveBtns.forEach(el => {
+    const on = active.has(el.dataset.key);
+    keys[el.dataset.key] = on;
+    el.classList.toggle('is-pressed', on);
+  });
+}
+moveGroup.addEventListener('touchstart', e => { e.preventDefault(); syncMoveTouches(e.touches); }, { passive: false });
+moveGroup.addEventListener('touchmove', e => { e.preventDefault(); syncMoveTouches(e.touches); }, { passive: false });
+moveGroup.addEventListener('touchend', e => { e.preventDefault(); syncMoveTouches(e.touches); }, { passive: false });
+moveGroup.addEventListener('touchcancel', e => { e.preventDefault(); syncMoveTouches(e.touches); }, { passive: false });
+moveBtns.forEach(el => {
   const k = el.dataset.key;
-  const down = e => { e.preventDefault(); keys[k] = true; el.classList.add('is-pressed'); };
-  const up = () => { keys[k] = false; el.classList.remove('is-pressed'); };
+  const down = e => { if (e.pointerType === 'touch') return; e.preventDefault(); keys[k] = true; el.classList.add('is-pressed'); };
+  const up = e => { if (e.pointerType === 'touch') return; keys[k] = false; el.classList.remove('is-pressed'); };
   el.addEventListener('pointerdown', down);
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
