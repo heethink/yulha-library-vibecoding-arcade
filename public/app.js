@@ -172,7 +172,8 @@
     currentGameId: null,
     submitMode: 'html',
     pendingThumbnail: '',
-    pendingFile: { name: '', code: '', size: 0, keepExisting: false }
+    pendingFile: { name: '', code: '', size: 0, keepExisting: false },
+    readingFilePromise: null
   };
   const htmlCache = new Map();
   const htmlPromiseCache = new Map();
@@ -265,10 +266,14 @@
 
   const FIREBASE_SDK_VER = '11.6.0';
   const ADMIN_PIN_HASH = '158a323a7ba44870f23d96f1516dd70aa48e9a72db4ebb026b0a89e212a208ab';
-  const INLINE_HTML_LIMIT = 350000;
+  const INLINE_HTML_LIMIT = 150000;
   const CHUNK_CHAR_SIZE = 650000;
   const MAX_CHUNKS = 300;
   let fbReadyPromise = null;
+
+  function canUseFirestore() {
+    return !state.serverMode && !state.fbDisabled && Boolean(window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.projectId);
+  }
 
   function formatBytes(bytes) {
     const n = Number(bytes || 0);
@@ -295,10 +300,10 @@
 
   async function encodeHtmlForStorage(htmlStr) {
     const raw = String(htmlStr || '');
-    if (raw.length <= INLINE_HTML_LIMIT) {
+    const rawBytes = new TextEncoder().encode(raw);
+    if (rawBytes.length <= INLINE_HTML_LIMIT) {
       return { htmlCode: raw, encoding: 'plain', chunkList: [] };
     }
-    const rawBytes = new TextEncoder().encode(raw);
     let bytesOut = rawBytes;
     let encoding = 'plain-chunks';
     if (typeof CompressionStream === 'function') {
@@ -450,10 +455,12 @@
     const gamesQuery = fs.query(fs.collection(db, 'games'), fs.orderBy('createdAt', 'desc'));
     const [gamesSnap, statsSnap] = await Promise.all([
       fs.getDocs(gamesQuery),
-      fs.getDocs(fs.collection(db, 'stats'))
+      fs.getDocs(fs.collection(db, 'stats')).catch(() => null)
     ]);
     const statsMap = new Map();
-    statsSnap.forEach((d) => statsMap.set(d.id, d.data() || {}));
+    if (statsSnap) {
+      statsSnap.forEach((d) => statsMap.set(d.id, d.data() || {}));
+    }
 
     const uploaded = await Promise.all(
       gamesSnap.docs.map(async (d) => {
@@ -531,8 +538,14 @@
       createdAt: new Date().toISOString()
     };
     const ref = await fs.addDoc(fs.collection(db, 'games'), docData);
-    if (encoded.chunkList.length > 0) {
-      await fbWriteChunks(db, fs, ref.id, encoded.chunkList, onProgress);
+    try {
+      if (encoded.chunkList.length > 0) {
+        await fbWriteChunks(db, fs, ref.id, encoded.chunkList, onProgress);
+      }
+    } catch (err) {
+      await fbDeleteChunks(db, fs, ref.id).catch(() => {});
+      await fs.deleteDoc(ref).catch(() => {});
+      throw err;
     }
     if (clean.htmlCode) htmlCache.set(ref.id, clean.htmlCode);
     return { id: ref.id, ...docData, htmlCode: clean.htmlCode, comments: [] };
@@ -942,8 +955,9 @@
         $('#playerPlays').textContent = game.plays;
         renderShowcase();
       } catch {}
-    } else if (state.firebaseMode) {
+    } else if (canUseFirestore()) {
       try {
+        state.firebaseMode = true;
         const [plays, comments] = await Promise.all([
           fbIncrementStat(game, 'plays'),
           fbLoadComments(gameId)
@@ -1447,7 +1461,8 @@
               body: JSON.stringify({ pin })
             });
             await fetchGames(true);
-          } else if (state.firebaseMode) {
+          } else if (canUseFirestore()) {
+            state.firebaseMode = true;
             await fbDeleteAllGames(pin);
             await fetchGames(true);
           } else {
@@ -1473,7 +1488,8 @@
             body: JSON.stringify({ pin })
           });
           await fetchGames(true);
-        } else if (state.firebaseMode) {
+        } else if (canUseFirestore()) {
+          state.firebaseMode = true;
           await fbDeleteGame(targetId, pin);
           await fetchGames(true);
         } else {
@@ -1513,8 +1529,9 @@
           showToast(err.message);
           return;
         }
-      } else if (state.firebaseMode) {
+      } else if (canUseFirestore()) {
         try {
+          state.firebaseMode = true;
           game.likes = await fbIncrementStat(game, 'likes');
         } catch (err) {
           showToast(err.message || '좋아요 처리에 실패했습니다.');
@@ -1555,8 +1572,9 @@
           showToast(err.message);
           return;
         }
-      } else if (state.firebaseMode) {
+      } else if (canUseFirestore()) {
         try {
+          state.firebaseMode = true;
           game.comments = await fbAddComment(game.id, author, text);
         } catch (err) {
           showToast(err.message || '댓글 등록에 실패했습니다.');
@@ -1577,20 +1595,24 @@
     $$('.mode-btn').forEach((btn) => {
       btn.addEventListener('click', () => setSubmitMode(btn.dataset.mode));
     });
-    $('#pubFileInput').addEventListener('change', async (e) => {
+    $('#pubFileInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      try {
-        const text = await file.text();
-        state.pendingFile = { name: file.name, code: text, size: file.size, keepExisting: false };
-        updateSelectedFileUI();
-        if (!$('#pubTitle').value.trim()) {
-          $('#pubTitle').value = file.name.replace(/\.html?$/i, '');
+      state.readingFilePromise = (async () => {
+        try {
+          const text = await file.text();
+          state.pendingFile = { name: file.name, code: text, size: file.size, keepExisting: false };
+          updateSelectedFileUI();
+          if (!$('#pubTitle').value.trim()) {
+            $('#pubTitle').value = file.name.replace(/\.html?$/i, '');
+          }
+          showToast(`${file.name} 파일이 선택되었습니다.`);
+        } catch {
+          showToast('HTML 파일을 읽지 못했습니다.');
+        } finally {
+          state.readingFilePromise = null;
         }
-        showToast(`${file.name} 파일이 선택되었습니다.`);
-      } catch {
-        showToast('HTML 파일을 읽지 못했습니다.');
-      }
+      })();
     });
     $('#clearHtmlFileBtn').addEventListener('click', () => {
       $('#pubFileInput').value = '';
@@ -1619,6 +1641,9 @@
       const errBox = $('#publishError');
       errBox.classList.add('hidden');
 
+      if (state.readingFilePromise) {
+        await state.readingFilePromise;
+      }
       const editId = $('#editGameId').value.trim();
       const type = state.submitMode === 'url' ? 'url' : 'html';
       const isFileMode = state.submitMode === 'file';
@@ -1662,7 +1687,8 @@
             showToast('학생 작품이 등록되었습니다.');
           }
           await fetchGames(true);
-        } else if (state.firebaseMode) {
+        } else if (canUseFirestore()) {
+          state.firebaseMode = true;
           const onProgress = (done, total) => {
             submitBtn.textContent = `업로드 중... (${Math.round((done / total) * 100)}%)`;
           };
@@ -1670,7 +1696,9 @@
             await fbUpdateGame(editId, payload, onProgress);
             showToast('작품이 업데이트되었습니다.');
           } else {
-            await fbCreateGame(payload, onProgress);
+            const created = await fbCreateGame(payload, onProgress);
+            state.games = [created, ...state.games.filter((g) => g.id !== created.id)];
+            renderShowcase();
             showToast('학생 작품이 실시간 갤러리에 등록되었습니다.');
           }
           await fetchGames(true);
@@ -1733,7 +1761,8 @@
             body: JSON.stringify({ pin })
           });
           await fetchGames(true);
-        } else if (state.firebaseMode) {
+        } else if (canUseFirestore()) {
+          state.firebaseMode = true;
           await fbDeleteGame(editId, pin);
           await fetchGames(true);
         } else {
