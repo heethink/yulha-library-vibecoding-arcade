@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=6" />
+  <link rel="stylesheet" href="/styles.css?v=7" />
 </head>
 <body id="top">
   <!-- HEADER -->
@@ -34,11 +34,15 @@
 
       <div class="header-right">
         <button type="button" id="themeToggleBtn" class="theme-toggle" aria-label="테마 전환">🌙 다크 모드</button>
-        <a href="#class" class="portal-pill">
-          <span class="sq-dot"></span>
-          CLASS PORTAL
-          <span>↗</span>
-        </a>
+        <button type="button" id="qrOpenBtn" class="portal-pill" aria-label="접속 QR 코드 보기">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <path d="M14 14h3v3h-3zM20 14v3h-1M14 20h3M20 20h1"/>
+          </svg>
+          QR 코드
+        </button>
       </div>
     </div>
   </header>
@@ -564,10 +568,30 @@
     </div>
   </div>
 
+  <!-- QR CODE MODAL -->
+  <div id="qrModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="qrHeading">
+    <div class="modal-backdrop" data-close="qrModal"></div>
+    <div class="modal-dialog form-dialog qr-dialog">
+      <div class="modal-head">
+        <h2 id="qrHeading">QR 코드로 바로 접속하기</h2>
+        <button class="btn btn-close" data-close="qrModal" aria-label="닫기">✕</button>
+      </div>
+      <div class="qr-modal-body">
+        <p class="qr-guide">스마트폰이나 태블릿 카메라로 비추면 바로 열려요.</p>
+        <div id="qrCodeWrap" class="qr-card-frame" aria-label="접속 QR 코드"></div>
+        <div class="qr-url-chip" id="qrUrlDisplay">https://yulha.web.app</div>
+        <div class="qr-actions">
+          <button type="button" id="copyQrUrlBtn" class="btn btn-purple btn-sm">주소 복사</button>
+          <button type="button" id="downloadQrBtn" class="btn btn-mint btn-sm">QR 이미지 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/firebase-config.js?v=6"></script>
-  <script src="/sample-games.js?v=6"></script>
-  <script src="/app.js?v=6"></script>
+  <script src="/firebase-config.js?v=7"></script>
+  <script src="/sample-games.js?v=7"></script>
+  <script src="/app.js?v=7"></script>
 </body>
 </html>

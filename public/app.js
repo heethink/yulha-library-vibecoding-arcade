@@ -784,6 +784,228 @@
     }
   }
 
+  const QR_ENCODER = (() => {
+    const EXP = new Uint8Array(512);
+    const LOG = new Uint8Array(256);
+    for (let i = 0, v = 1; i < 255; i++) {
+      EXP[i] = EXP[i + 255] = v;
+      LOG[v] = i;
+      v = (v << 1) ^ (v & 128 ? 285 : 0);
+    }
+    const gfMul = (a, b) => (a && b ? EXP[LOG[a] + LOG[b]] : 0);
+    const polyMul = (p, q) => {
+      const r = new Uint8Array(p.length + q.length - 1);
+      for (let i = 0; i < p.length; i++) {
+        for (let j = 0; j < q.length; j++) r[i + j] ^= gfMul(p[i], q[j]);
+      }
+      return r;
+    };
+    const rsEncode = (data, ecLen) => {
+      let gen = new Uint8Array([1]);
+      for (let i = 0; i < ecLen; i++) gen = polyMul(gen, new Uint8Array([1, EXP[i]]));
+      const buf = new Uint8Array(data.length + ecLen);
+      buf.set(data);
+      for (let i = 0; i < data.length; i++) {
+        const f = buf[i];
+        if (f) for (let j = 0; j < gen.length; j++) buf[i + j] ^= gfMul(gen[j], f);
+      }
+      return buf.slice(data.length);
+    };
+    const SPECS = [
+      null,
+      [16, 10, 1, 16, []],
+      [28, 16, 1, 28, [6, 18]],
+      [44, 26, 1, 44, [6, 22]],
+      [64, 18, 2, 32, [6, 26]],
+      [86, 24, 2, 43, [6, 30]],
+      [108, 16, 4, 27, [6, 34]]
+    ];
+    function encode(text) {
+      const bytes = new TextEncoder().encode(text);
+      let ver = 1;
+      while (ver < SPECS.length && bytes.length + 2 > SPECS[ver][0]) ver++;
+      if (ver >= SPECS.length) throw new Error('URL이 너무 깁니다.');
+      const [totalData, ecLen, b1, d1, aligns] = SPECS[ver];
+      const bits = [];
+      const pushBits = (val, len) => {
+        for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+      };
+      pushBits(4, 4);
+      pushBits(bytes.length, 8);
+      bytes.forEach((b) => pushBits(b, 8));
+      pushBits(0, Math.min(4, totalData * 8 - bits.length));
+      while (bits.length % 8) bits.push(0);
+      const data = new Uint8Array(totalData);
+      for (let i = 0; i < bits.length / 8; i++) {
+        let v = 0;
+        for (let k = 0; k < 8; k++) v = (v << 1) | bits[i * 8 + k];
+        data[i] = v;
+      }
+      for (let i = bits.length / 8, p = 0; i < totalData; i++, p ^= 1) data[i] = p ? 0x11 : 0xec;
+
+      const dBlocks = [];
+      const eBlocks = [];
+      for (let i = 0; i < b1; i++) {
+        const blk = data.slice(i * d1, (i + 1) * d1);
+        dBlocks.push(blk);
+        eBlocks.push(rsEncode(blk, ecLen));
+      }
+      const stream = [];
+      for (let c = 0; c < d1; c++) for (let b = 0; b < b1; b++) stream.push(dBlocks[b][c]);
+      for (let c = 0; c < ecLen; c++) for (let b = 0; b < b1; b++) stream.push(eBlocks[b][c]);
+
+      const size = ver * 4 + 17;
+      const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+      const grid = Array.from({ length: size }, () => new Uint8Array(size));
+      const setMod = (r, c, v, fn) => {
+        grid[r][c] = v ? 1 : 0;
+        if (fn) isFunc[r][c] = 1;
+      };
+      const drawFinder = (r0, c0) => {
+        for (let dr = -1; dr <= 7; dr++) {
+          for (let dc = -1; dc <= 7; dc++) {
+            const r = r0 + dr;
+            const c = c0 + dc;
+            if (r < 0 || c < 0 || r >= size || c >= size) continue;
+            const on = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6 && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+            setMod(r, c, on, true);
+          }
+        }
+      };
+      drawFinder(0, 0);
+      drawFinder(0, size - 7);
+      drawFinder(size - 7, 0);
+      for (let i = 8; i < size - 8; i++) {
+        setMod(6, i, i % 2 === 0, true);
+        setMod(i, 6, i % 2 === 0, true);
+      }
+      for (const r of aligns) {
+        for (const c of aligns) {
+          if ((r === 6 && c === 6) || (r === 6 && c === size - 7) || (r === size - 7 && c === 6)) continue;
+          for (let dr = -2; dr <= 2; dr++) {
+            for (let dc = -2; dc <= 2; dc++) {
+              setMod(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1, true);
+            }
+          }
+        }
+      }
+      setMod(size - 8, 8, 1, true);
+      for (let i = 0; i < 9; i++) {
+        if (i !== 6) {
+          isFunc[8][i] = 1;
+          isFunc[i][8] = 1;
+        }
+      }
+      for (let i = 0; i < 8; i++) {
+        isFunc[8][size - 1 - i] = 1;
+        isFunc[size - 1 - i][8] = 1;
+      }
+
+      const msgBits = [];
+      stream.forEach((b) => {
+        for (let k = 7; k >= 0; k--) msgBits.push((b >> k) & 1);
+      });
+      let bi = 0;
+      for (let col = size - 1; col >= 1; col -= 2) {
+        if (col === 6) col--;
+        for (let step = 0; step < size; step++) {
+          const up = ((col + 1) & 2) === 0;
+          const r = up ? size - 1 - step : step;
+          for (let dc = 0; dc < 2; dc++) {
+            const c = col - dc;
+            if (!isFunc[r][c]) grid[r][c] = bi < msgBits.length ? msgBits[bi++] : 0;
+          }
+        }
+      }
+
+      const maskFn = [
+        (r, c) => (r + c) % 2 === 0,
+        (r, c) => r % 2 === 0,
+        (r, c) => c % 3 === 0,
+        (r, c) => (r + c) % 3 === 0,
+        (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
+        (r, c) => ((r * c) % 2) + ((r * c) % 3) === 0,
+        (r, c) => (((r * c) % 2) + ((r * c) % 3)) % 2 === 0,
+        (r, c) => (((r + c) % 2) + ((r * c) % 3)) % 2 === 0
+      ];
+      let bestPen = 1e9;
+      let bestGrid = null;
+      for (let m = 0; m < 8; m++) {
+        const g = grid.map((row, r) => Array.from(row, (v, c) => (isFunc[r][c] ? v : v ^ (maskFn[m](r, c) ? 1 : 0))));
+        let fmt = m << 10;
+        for (let i = 14; i >= 10; i--) if ((fmt >> i) & 1) fmt ^= 0x537 << (i - 10);
+        fmt = ((m << 10) | fmt) ^ 0x5412;
+        for (let i = 0; i <= 5; i++) g[8][i] = (fmt >> (14 - i)) & 1;
+        g[8][7] = (fmt >> 8) & 1;
+        g[8][8] = (fmt >> 7) & 1;
+        g[7][8] = (fmt >> 6) & 1;
+        for (let i = 9; i < 15; i++) g[14 - i][8] = (fmt >> (14 - i)) & 1;
+        for (let i = 0; i < 8; i++) g[8][size - 1 - i] = (fmt >> i) & 1;
+        for (let i = 0; i < 7; i++) g[size - 1 - i][8] = (fmt >> (14 - i)) & 1;
+        let pen = 0;
+        let dark = 0;
+        for (let r = 0; r < size; r++) {
+          let run = 1;
+          for (let c = 0; c < size; c++) {
+            dark += g[r][c];
+            if (c > 0 && g[r][c] === g[r][c - 1]) {
+              run++;
+              if (run === 5) pen += 3;
+              else if (run > 5) pen++;
+            } else run = 1;
+          }
+        }
+        for (let c = 0; c < size; c++) {
+          let run = 1;
+          for (let r = 1; r < size; r++) {
+            if (g[r][c] === g[r - 1][c]) {
+              run++;
+              if (run === 5) pen += 3;
+              else if (run > 5) pen++;
+            } else run = 1;
+          }
+        }
+        pen += Math.abs(Math.round((dark * 100) / (size * size) - 50) / 5) * 10;
+        if (pen < bestPen) {
+          bestPen = pen;
+          bestGrid = g;
+        }
+      }
+      return bestGrid;
+    }
+    return { encode };
+  })();
+
+  function getShareUrl() {
+    if (window.location.protocol.startsWith('http')) {
+      return window.location.origin;
+    }
+    return 'https://yulha.web.app';
+  }
+
+  function renderQrSvg(url) {
+    const matrix = QR_ENCODER.encode(url);
+    const size = matrix.length;
+    const pad = 2;
+    const vb = size + pad * 2;
+    let rects = '';
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (matrix[r][c]) {
+          rects += `<rect x="${c + pad}" y="${r + pad}" width="1" height="1" />`;
+        }
+      }
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vb} ${vb}" shape-rendering="crispEdges"><rect width="${vb}" height="${vb}" fill="#ffffff"/><g fill="#11111d">${rects}</g></svg>`;
+  }
+
+  function openQrModal() {
+    const url = getShareUrl();
+    $('#qrUrlDisplay').textContent = url;
+    $('#qrCodeWrap').innerHTML = renderQrSvg(url);
+    openModal('qrModal');
+  }
+
   function openDeleteModal(mode, game = null) {
     $('#deleteForm').reset();
     $('#deleteModalError').classList.add('hidden');
@@ -929,6 +1151,47 @@
       if (dlBtn) {
         downloadResource(dlBtn.dataset.download);
       }
+    });
+
+    $('#qrOpenBtn').addEventListener('click', openQrModal);
+    $('#copyQrUrlBtn').addEventListener('click', async () => {
+      const url = getShareUrl();
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('접속 주소가 복사되었습니다.');
+      } catch {
+        showToast(url);
+      }
+    });
+    $('#downloadQrBtn').addEventListener('click', () => {
+      const url = getShareUrl();
+      const matrix = QR_ENCODER.encode(url);
+      const size = matrix.length;
+      const scale = 12;
+      const pad = 4;
+      const dim = (size + pad * 2) * scale;
+      const canvas = document.createElement('canvas');
+      canvas.width = dim;
+      canvas.height = dim + 48;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#11111d';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (matrix[r][c]) {
+            ctx.fillRect((c + pad) * scale, (r + pad) * scale, scale, scale);
+          }
+        }
+      }
+      ctx.font = 'bold 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(url.replace(/^https?:\/\//, ''), canvas.width / 2, dim + 26);
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = 'yulha-vibe-qr.png';
+      a.click();
+      showToast('QR 이미지를 저장했습니다.');
     });
 
     $('#bannerPublishBtn').addEventListener('click', () => openPublishModal(null));

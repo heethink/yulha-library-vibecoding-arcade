@@ -250,18 +250,18 @@ body {
 .portal-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
+  gap: 7px;
+  padding: 7px 13px;
   border-radius: 8px;
   border: 1px solid var(--line);
   background: var(--portal-bg);
   color: var(--mint-text);
-  font-family: var(--font-mono);
-  font-size: 13px;
+  font-family: inherit;
+  font-size: 12.5px;
   font-weight: 700;
   text-decoration: none;
-  letter-spacing: 0.03em;
   white-space: nowrap;
+  cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 }
 
@@ -888,6 +888,65 @@ body {
   font-size: 14px;
   color: var(--soft);
   line-height: 1.5;
+}
+
+.qr-dialog {
+  max-width: 390px;
+}
+
+.qr-modal-body {
+  padding: 22px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.qr-guide {
+  font-size: 13.5px;
+  color: var(--soft);
+}
+
+.qr-card-frame {
+  width: 220px;
+  height: 220px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qr-card-frame svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.qr-url-chip {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--lavender);
+  background: var(--night);
+  border: 1px solid var(--line-purple);
+  padding: 7px 14px;
+  border-radius: 999px;
+  word-break: break-all;
+}
+
+.qr-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.qr-actions .btn {
+  flex: 1;
 }
 
 .empty-box {
@@ -1978,7 +2037,8 @@ textarea {
     border: none;
   }
   #publishModal .form-dialog,
-  #deleteModal .delete-dialog {
+  #deleteModal .delete-dialog,
+  #qrModal .qr-dialog {
     width: calc(100vw - 20px);
     max-height: 92dvh;
     border-radius: 14px;
