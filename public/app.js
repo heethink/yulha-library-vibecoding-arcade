@@ -77,82 +77,100 @@
     `
   };
 
-  const RESOURCE_FILES = {
-    starter: {
-      filename: 'minigame-starter.html',
-      mime: 'text/html;charset=utf-8',
-      content: `<!DOCTYPE html>
-<html lang="ko">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>나만의 미니게임 스타터</title>
-  <style>
-    body { margin: 0; background: #0d0d19; color: #f7f5ff; font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; }
-    .box { background: #151526; border: 1px solid #2a2940; border-radius: 14px; padding: 28px; text-align: center; width: 340px; }
-    .score { font-size: 40px; font-weight: 900; color: #b5fa78; margin: 14px 0; }
-    button { background: #b5fa78; color: #192310; border: none; padding: 12px 24px; border-radius: 8px; font-size: 16px; font-weight: 800; cursor: pointer; }
-  </style>
-</head>
-<body>
-  <div class="box">
-    <h1>별빛 클릭 게임</h1>
-    <p>남은 시간: <b id="time">15</b>초</p>
-    <div class="score" id="score">0</div>
-    <button id="btn">클릭해서 점수 올리기!</button>
-  </div>
-  <script>
-    let score = 0, time = 15, timer = null;
-    const scoreEl = document.getElementById('score');
-    const timeEl = document.getElementById('time');
-    const btn = document.getElementById('btn');
-    btn.addEventListener('click', () => {
-      if (!timer) {
-        timer = setInterval(() => {
-          time--;
-          timeEl.textContent = time;
-          if (time <= 0) {
-            clearInterval(timer);
-            btn.disabled = true;
-            btn.textContent = '게임 종료! (' + score + '점)';
-          }
-        }, 1000);
-      }
-      if (time > 0) { score++; scoreEl.textContent = score; }
-    });
-  </script>
-</body>
-</html>`
+  const RESOURCE_GUIDES = {
+    template: {
+      tag: 'TEMPLATE',
+      title: '게임 기획 · 주문 템플릿',
+      sections: [
+        {
+          heading: '1. 내 게임 아이디어 빈칸 채우기',
+          desc: '아래 6가지를 정한 뒤 Gemini나 ChatGPT에게 그대로 붙여넣어 첫 버전을 만들어 보세요.',
+          code: `[나만의 게임 주문 템플릿]
+HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 만들어 줘.
+
+1) 게임 제목: [예: 별빛 펭귄 모험]
+2) 주인공 캐릭터 & 적: [예: 빨간 목도리를 멘 펭귄, 눈덩이 몬스터]
+3) 배경과 스토리: [예: 남극 빙하를 건너 물고기를 모으는 3단계 모험]
+4) 조작법: [예: 방향키(◀▶) 이동, 스페이스바 점프]
+5) 스테이지 전개: [예: 1단계 눈밭 → 2단계 얼음 동굴 → 3단계 대왕 물개 보스]
+6) 필수 기능:
+   - 시작 화면, 현재 단계, 점수/체력 표시, 다시하기 버튼
+   - 방향키/스페이스바를 눌러도 화면이 스크롤되지 않도록 처리
+   - Web Audio API로 점프·점수·클리어 효과음 추가`
+        },
+        {
+          heading: '2. 완성된 주문 예시 (따라 해 보기)',
+          desc: '어떻게 적어야 할지 막막하다면 아래 예시처럼 구체적으로 적어 보세요.',
+          code: `"HTML 단일 파일로 '율하 도서관 책 정리 대작전' 게임을 만들어 줘.
+초록 모자를 쓴 사서 캐릭터를 방향키로 움직여 하늘에서 떨어지는 그림책을 바구니에 담고,
+먼지 몬스터는 피하는 게임이야.
+1단계(동화 코너) → 2단계(과학 코너) → 3단계(비밀 서고)까지 단계별로 진행되고,
+120Hz 화면에서도 속도가 너무 빠르지 않게 delta-time(dt)으로 부드럽게 움직이게 해 줘."`
+        }
+      ],
+      copyText: `HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 만들어 줘.
+
+1) 게임 제목: [여기에 입력]
+2) 주인공 캐릭터 & 적: [여기에 입력]
+3) 배경과 스토리: [여기에 입력]
+4) 조작법: [예: 방향키(◀▶) 이동, 스페이스바 점프]
+5) 스테이지 전개: [예: 1단계 → 2단계 → 3단계 보스]
+6) 필수 기능:
+   - 시작 화면, 단계 표시, 점수/체력, 다시하기 버튼 포함
+   - 방향키/스페이스바 기본 스크롤 방지 및 delta-time(dt) 속도 조절
+   - Web Audio API 효과음 추가`
     },
     prompts: {
-      filename: 'vibecoding-prompt-guide.txt',
-      mime: 'text/plain;charset=utf-8',
-      content: `[김해 율하도서관 · 나만의 미니 게임 만들기]
-바이브 코딩 프롬프트 가이드
-
-1. 첫 버전 주문서 공식
-- 장르: (예: 슈팅 / 점프 액션 / 미로 퍼즐)
-- 조작법: (예: 방향키 이동, 스페이스바 점프/발사)
-- 점수 및 승패 규칙: (예: 별 먹으면 +10점, 목숨 3개, 제한시간)
-- 분위기: (예: 네온 아케이드 스타일)
-- 요청: "HTML/CSS/JavaScript 단일 HTML 파일 하나로 만들어 주고, 시작 화면·점수판·다시하기 버튼을 넣어 줘."
-
-2. 2차시 업그레이드 주문 문장
-- 효과음: "외부 mp3 파일 없이 Web Audio API로 점프, 점수, 게임오버 효과음을 넣어 줘."
-- 타격감: "부딪히면 화면이 잠깐 흔들리고, 최고 점수 달성 시 폭죽 효과를 넣어 줘."
-- 오류 수정: "다시하기를 눌렀을 때 이전 장애물과 점수가 완전히 초기화되게 고쳐 줘."`
+      tag: 'GUIDE',
+      title: '바이브 코딩 프롬프트 가이드',
+      sections: [
+        {
+          heading: '1단계 · 첫 버전 주문 공식',
+          desc: 'AI가 한 번에 완성도 높은 HTML 파일을 만들도록 핵심 조건을 꼭 넣어 주세요.',
+          code: `• 장르와 목표: "별을 모으며 장애물을 피하는 횡스크롤 점프 게임 만들어 줘"
+• 파일 형식: "외부 이미지/사운드 링크 없이 단일 HTML 파일 하나로 작성해 줘"
+• 화면 구성: "시작 화면, 단계/점수 HUD, 게임 오버 후 다시하기 버튼을 넣어 줘"`
+        },
+        {
+          heading: '2단계 · 캐릭터·스토리·단계 업그레이드',
+          desc: '게임이 단순하다면 아래 문장을 추가로 요청해 완성도를 끌어올릴 수 있어요.',
+          code: `• 캐릭터 그리기: "단순한 네모 대신 모자, 눈, 걷는 다리가 있는 귀여운 캐릭터로 그려 줘."
+• 스토리와 NPC: "화면 아래에 캐릭터 대사창을 만들고, 1~3단계 미션 안내를 띄워 줘."
+• 단계 전개: "10점마다 2단계, 3단계로 배경색과 적이 바뀌고 마지막엔 보스가 나오게 해 줘."`
+        },
+        {
+          heading: '3단계 · 조작감 다듬기 & 오류 고치기',
+          desc: '실행 중 어색한 점이나 버그가 보이면 구체적인 상황을 설명해 고쳐 달라고 하세요.',
+          code: `• 속도 보정: "노트북에서 너무 빠르게 움직여. requestAnimationFrame 경과 시간(dt) 기준으로 속도를 안정화해 줘."
+• 효과음: "mp3 파일 없이 Web Audio API로 점프·점수·승리 효과음을 넣어 줘."
+• 초기화 오류: "다시하기를 눌렀을 때 이전 장애물과 점수가 완전히 초기화되게 수정해 줘."`
+        }
+      ],
+      copyText: `[바이브 코딩 업그레이드 요청 문장]
+1. 캐릭터 표현: "단순 도형 대신 눈·모자·움직임이 있는 캐릭터로 그려 줘."
+2. 스토리·단계: "캐릭터 대사창을 추가하고 1단계 → 2단계 → 3단계(보스)로 이어지게 해 줘."
+3. 속도 안정화: "requestAnimationFrame 경과 시간(dt)으로 속도를 일정하고 편하게 조절해 줘."
+4. 효과음·초기화: "Web Audio API 효과음을 넣고, 다시하기 시 점수와 상태가 완전히 초기화되게 해 줘."`
     },
     checklist: {
-      filename: 'game-share-checklist.txt',
-      mime: 'text/plain;charset=utf-8',
-      content: `[김해 율하도서관 · 작품 공유 체크리스트]
-
+      tag: 'CHECKLIST',
+      title: '작품 공유 체크리스트',
+      desc: '친구들에게 게임을 공유하기 전에 아래 항목을 하나씩 클릭해 확인해 보세요.',
+      checks: [
+        '1. 시작 화면에 게임 제목과 간단한 조작 설명이 보이나요?',
+        '2. 방향키(◀▶▲▼)나 스페이스바, 마우스가 적당한 속도로 잘 움직이나요?',
+        '3. 점수가 오르거나 체력이 줄어들고 다음 단계로 넘어가는 규칙이 잘 작동하나요?',
+        '4. 게임 오버나 클리어 후 다시하기를 눌렀을 때 점수·위치·단계가 깔끔하게 초기화되나요?',
+        '5. 방향키나 스페이스바를 눌렀을 때 웹페이지가 위아래로 흔들리지 않나요?',
+        '6. 작품 올리기에서 내 이름과 게임 제목을 적고 실행이 잘 되는지 확인했나요?'
+      ],
+      copyText: `[작품 공유 체크리스트]
 [ ] 1. 시작 화면에 게임 제목과 간단한 조작 설명이 보이나요?
-[ ] 2. 키보드(방향키/스페이스바) 또는 마우스가 어색함 없이 잘 움직이나요?
-[ ] 3. 점수가 오르거나 목숨이 줄어드는 규칙이 잘 작동하나요?
-[ ] 4. 게임 오버 후 '다시하기'를 눌렀을 때 점수·시간·위치가 깔끔하게 초기화되나요?
-[ ] 5. 화면이 한눈에 들어오고 방향키를 눌러도 브라우저가 위아래로 흔들리지 않나요?
-[ ] 6. 작품 올리기에서 제목, 내 이름, 조작법 설명을 빠짐없이 적었나요?`
+[ ] 2. 방향키/스페이스바/마우스가 적당한 속도로 잘 움직이나요?
+[ ] 3. 점수·체력 및 단계 진행 규칙이 잘 작동하나요?
+[ ] 4. 다시하기를 눌렀을 때 점수·위치·단계가 깔끔하게 초기화되나요?
+[ ] 5. 방향키를 눌러도 브라우저 화면이 흔들리지 않나요?
+[ ] 6. 작품 올리기에 이름과 제목을 적고 정상 실행을 확인했나요?`
     }
   };
 
@@ -1353,15 +1371,46 @@
     syncActiveNav();
   }
 
-  function downloadResource(key) {
-    const file = RESOURCE_FILES[key];
-    if (!file) return;
-    const blob = new Blob([file.content], { type: file.mime });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = file.filename;
-    a.click();
-    showToast(`${file.filename} 파일을 다운로드했습니다.`);
+  let activeGuideKey = null;
+
+  function openGuideModal(key) {
+    const guide = RESOURCE_GUIDES[key];
+    if (!guide) return;
+    activeGuideKey = key;
+    $('#guideModalTag').textContent = guide.tag;
+    $('#guideHeading').textContent = guide.title;
+    const bodyEl = $('#guideModalBody');
+
+    if (Array.isArray(guide.checks)) {
+      bodyEl.innerHTML = `
+        <div class="guide-section-card">
+          <h3>공유 전 확인 항목</h3>
+          <p>${escapeHtml(guide.desc)}</p>
+          <div class="guide-checklist">
+            ${guide.checks.map((item) => `
+              <label class="guide-check-item">
+                <input type="checkbox" />
+                <span>${escapeHtml(item)}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      bodyEl.querySelectorAll('.guide-check-item input').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          chk.closest('.guide-check-item').classList.toggle('is-checked', chk.checked);
+        });
+      });
+    } else {
+      bodyEl.innerHTML = (guide.sections || []).map((sec) => `
+        <section class="guide-section-card">
+          <h3>${escapeHtml(sec.heading)}</h3>
+          <p>${escapeHtml(sec.desc)}</p>
+          <pre class="guide-pre">${escapeHtml(sec.code)}</pre>
+        </section>
+      `).join('');
+    }
+    openModal('guideModal');
   }
 
   function bindEvents() {
@@ -1388,9 +1437,20 @@
         closeModal(closeTarget.dataset.close);
         return;
       }
-      const dlBtn = e.target.closest('[data-download]');
-      if (dlBtn) {
-        downloadResource(dlBtn.dataset.download);
+      const guideBtn = e.target.closest('[data-guide]');
+      if (guideBtn) {
+        openGuideModal(guideBtn.dataset.guide);
+      }
+    });
+
+    $('#copyGuideBtn').addEventListener('click', async () => {
+      const guide = RESOURCE_GUIDES[activeGuideKey];
+      if (!guide || !guide.copyText) return;
+      try {
+        await navigator.clipboard.writeText(guide.copyText);
+        showToast('내용이 복사되었습니다. AI 대화창에 붙여넣어 보세요!');
+      } catch {
+        showToast('복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.');
       }
     });
 

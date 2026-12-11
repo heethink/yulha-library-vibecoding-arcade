@@ -957,6 +957,96 @@ body {
   flex: 1;
 }
 
+.guide-dialog {
+  width: min(720px, 94vw);
+}
+
+.guide-head-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.guide-body {
+  padding: 20px;
+  overflow-y: auto;
+  display: grid;
+  gap: 14px;
+}
+
+.guide-section-card {
+  background: var(--night);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.guide-section-card h3 {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--lavender);
+}
+
+.guide-section-card p {
+  font-size: 13.5px;
+  color: var(--soft);
+  line-height: 1.55;
+}
+
+.guide-pre {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: var(--panel);
+  border: 1px solid var(--line-purple);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: keep-all;
+}
+
+.guide-checklist {
+  display: grid;
+  gap: 8px;
+}
+
+.guide-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 13.5px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.guide-check-item input {
+  margin-top: 3px;
+  accent-color: #7c3aed;
+}
+
+.guide-check-item.is-checked span {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.guide-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
 .empty-box {
   border: 1px dashed var(--line-purple);
   background: var(--empty-bg);
@@ -2071,7 +2161,8 @@ textarea {
   }
   #publishModal .form-dialog,
   #deleteModal .delete-dialog,
-  #qrModal .qr-dialog {
+  #qrModal .qr-dialog,
+  #guideModal .guide-dialog {
     width: calc(100vw - 20px);
     max-height: 92dvh;
     border-radius: 14px;
