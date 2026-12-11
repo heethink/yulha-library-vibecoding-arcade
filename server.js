@@ -9,7 +9,7 @@ const MASTER_PIN = process.env.MASTER_PIN || 'yulha1212';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'games.json');
-const MAX_BODY_BYTES = 15 * 1024 * 1024; // 15MB per request
+const MAX_BODY_BYTES = 150 * 1024 * 1024; // 150MB per request
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',

@@ -32,14 +32,14 @@ rules_version = '2';
 //   - createdAt: string (required, immutable after create, 1..50 chars) - ISO 8601 timestamp string
 //   - updatedAt: string (optional on update only, 1..50 chars) - ISO 8601 timestamp string
 //   - encoding: string (optional, 'plain' | 'gzip-chunks' | 'plain-chunks') - HTML payload encoding mode
-//   - chunkCount: int (optional, 0..100) - Number of chunks stored in subcollection
+//   - chunkCount: int (optional, 0..300) - Number of chunks stored in subcollection
 //   - fileName: string (optional, 0..120 chars) - Uploaded HTML file name
 //
 // Subcollection: games/{gameId}/chunks
 // Document ID: {chunkId}
 // Fields:
-//   - index: int (required, 0..100) - Zero-based chunk sequence index
-//   - data: string (required, 1..450000 chars) - Encoded HTML chunk payload
+//   - index: int (required, 0..300) - Zero-based chunk sequence index
+//   - data: string (required, 1..800000 chars) - Encoded HTML chunk payload
 //
 // Subcollection: games/{gameId}/comments
 // Document ID: {commentId}
@@ -205,7 +205,7 @@ service cloud.firestore {
         isValidString(data, 'createdAt', 1, 50) &&
         (!isUpdate || isValidOptionalString(data, 'updatedAt', 1, 50)) &&
         (!('encoding' in data) || (data.encoding is string && data.encoding in ['plain', 'gzip-chunks', 'plain-chunks'])) &&
-        (!('chunkCount' in data) || (data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 100)) &&
+        (!('chunkCount' in data) || (data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 300)) &&
         isValidOptionalString(data, 'fileName', 0, 120);
     }
 
@@ -241,8 +241,8 @@ service cloud.firestore {
     function isValidChunk(data) {
       return hasRequiredFields(['index', 'data']) &&
         hasOnlyAllowedFields(['index', 'data']) &&
-        data.index is int && data.index >= 0 && data.index <= 100 &&
-        isValidString(data, 'data', 1, 450000);
+        data.index is int && data.index >= 0 && data.index <= 300 &&
+        isValidString(data, 'data', 1, 800000);
     }
 
     function isValidComment(data) {

@@ -260,8 +260,8 @@
   const FIREBASE_SDK_VER = '11.6.0';
   const ADMIN_PIN_HASH = '158a323a7ba44870f23d96f1516dd70aa48e9a72db4ebb026b0a89e212a208ab';
   const INLINE_HTML_LIMIT = 350000;
-  const CHUNK_CHAR_SIZE = 400000;
-  const MAX_CHUNKS = 40;
+  const CHUNK_CHAR_SIZE = 650000;
+  const MAX_CHUNKS = 300;
   let fbReadyPromise = null;
 
   function formatBytes(bytes) {
@@ -297,11 +297,8 @@
     let encoding = 'plain-chunks';
     if (typeof CompressionStream === 'function') {
       try {
-        const cs = new CompressionStream('gzip');
-        const writer = cs.writable.getWriter();
-        writer.write(rawBytes);
-        writer.close();
-        const ab = await new Response(cs.readable).arrayBuffer();
+        const compressedStream = new Blob([rawBytes]).stream().pipeThrough(new CompressionStream('gzip'));
+        const ab = await new Response(compressedStream).arrayBuffer();
         bytesOut = new Uint8Array(ab);
         encoding = 'gzip-chunks';
       } catch {}
@@ -312,7 +309,7 @@
       chunkList.push(b64.slice(i, i + CHUNK_CHAR_SIZE));
     }
     if (chunkList.length > MAX_CHUNKS) {
-      throw new Error('파일 크기가 너무 커서 업로드할 수 없습니다. (압축 후 약 16MB 이하 권장)');
+      throw new Error('파일 크기가 너무 커서 업로드할 수 없습니다. (압축 후 약 145MB 이하 가능)');
     }
     return { htmlCode: '', encoding, chunkList };
   }
@@ -322,11 +319,8 @@
     if (!joined) return '';
     const bytes = base64ToUint8(joined);
     if (encoding === 'gzip-chunks' && typeof DecompressionStream === 'function') {
-      const ds = new DecompressionStream('gzip');
-      const writer = ds.writable.getWriter();
-      writer.write(bytes);
-      writer.close();
-      const ab = await new Response(ds.readable).arrayBuffer();
+      const decompressedStream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      const ab = await new Response(decompressedStream).arrayBuffer();
       return new TextDecoder().decode(ab);
     }
     return new TextDecoder().decode(bytes);
@@ -469,17 +463,24 @@
     } catch {}
   }
 
-  async function fbWriteChunks(db, fs, gameId, chunkList) {
-    for (let i = 0; i < chunkList.length; i++) {
-      const id = String(i).padStart(4, '0');
-      await fs.setDoc(fs.doc(db, 'games', gameId, 'chunks', id), {
-        index: i,
-        data: chunkList[i]
-      });
+  async function fbWriteChunks(db, fs, gameId, chunkList, onProgress) {
+    const BATCH = 6;
+    for (let i = 0; i < chunkList.length; i += BATCH) {
+      const slice = chunkList.slice(i, i + BATCH);
+      await Promise.all(
+        slice.map((data, offset) => {
+          const idx = i + offset;
+          const id = String(idx).padStart(4, '0');
+          return fs.setDoc(fs.doc(db, 'games', gameId, 'chunks', id), { index: idx, data });
+        })
+      );
+      if (typeof onProgress === 'function') {
+        onProgress(Math.min(chunkList.length, i + slice.length), chunkList.length);
+      }
     }
   }
 
-  async function fbCreateGame(payload) {
+  async function fbCreateGame(payload, onProgress) {
     const { db, fs } = await getFbClient();
     const clean = validateClientGameInput(payload);
     const rawPin = String(payload.pin || '').trim().slice(0, 20);
@@ -506,12 +507,12 @@
     };
     const ref = await fs.addDoc(fs.collection(db, 'games'), docData);
     if (encoded.chunkList.length > 0) {
-      await fbWriteChunks(db, fs, ref.id, encoded.chunkList);
+      await fbWriteChunks(db, fs, ref.id, encoded.chunkList, onProgress);
     }
     return { id: ref.id, ...docData, htmlCode: clean.htmlCode, comments: [] };
   }
 
-  async function fbUpdateGame(editId, payload) {
+  async function fbUpdateGame(editId, payload, onProgress) {
     const { db, fs } = await getFbClient();
     const existing = state.games.find((g) => g.id === editId);
     if (!existing || existing.isSample) throw new Error('수정할 수 없는 작품입니다.');
@@ -550,7 +551,7 @@
       updateData.chunkCount = encoded.chunkList.length;
       await fs.updateDoc(fs.doc(db, 'games', editId), updateData);
       if (encoded.chunkList.length > 0) {
-        await fbWriteChunks(db, fs, editId, encoded.chunkList);
+        await fbWriteChunks(db, fs, editId, encoded.chunkList, onProgress);
       }
       return;
     }
@@ -1614,11 +1615,14 @@
           }
           await fetchGames(true);
         } else if (state.firebaseMode) {
+          const onProgress = (done, total) => {
+            submitBtn.textContent = `업로드 중... (${Math.round((done / total) * 100)}%)`;
+          };
           if (editId) {
-            await fbUpdateGame(editId, payload);
+            await fbUpdateGame(editId, payload, onProgress);
             showToast('작품이 업데이트되었습니다.');
           } else {
-            await fbCreateGame(payload);
+            await fbCreateGame(payload, onProgress);
             showToast('학생 작품이 실시간 갤러리에 등록되었습니다.');
           }
           await fetchGames(true);
