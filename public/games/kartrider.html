@@ -65,6 +65,10 @@
     background: #b5fa78; color: #192310; border: none; padding: 11px 24px;
     border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer;
   }
+  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+    .hud, .stage { width: min(94vw, 760px, calc((100dvh - 125px) * 560 / 410)); }
+    .vibe-pc-keys { max-width: 760px !important; }
+  }
 </style>
 </head>
 <body>
@@ -97,9 +101,9 @@
       <button type="button" class="drive-btn accel" data-key="ArrowUp">▲ 가속</button>
     </div>
   </div>
-<script src="/games/game-audio.js?v=1"></script>
+<script src="/games/game-audio.js?v=2"></script>
 <script>
-VibeAudio.init({ bgmUrl: '/assets/audio/bgm-kartrider.mp3', volume: 0.25 });
+VibeAudio.init({ bgmUrl: '/assets/audio/bgm-kartrider.mp3', volume: 0.25, pcKeys: [['▲▼ / W S', '가속·후진'], ['◀▶ / A D', '조향'], ['Space / Shift', '부스터']] });
 const loadImg = s => { const i = new Image(); i.src = s; return i; };
 const kartBgs = [
   loadImg('/assets/games/kart-bg.jpg'),
@@ -221,11 +225,12 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 window.addEventListener('keydown', e => {
-  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
-  keys[e.key] = true;
-  if (e.key === ' ' && run && car.nitro >= 40) { car.nitro -= 40; boostTimer = 60; VibeAudio.sfx('boost'); }
+  const k = VibeAudio.normKey(e);
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(k)) e.preventDefault();
+  keys[k] = true;
+  if ((k === ' ' || e.key === 'Shift') && run && car.nitro >= 40) { car.nitro -= 40; boostTimer = 60; VibeAudio.sfx('boost'); }
 });
-window.addEventListener('keyup', e => { keys[e.key] = false; });
+window.addEventListener('keyup', e => { keys[VibeAudio.normKey(e)] = false; });
 const touchHoldBtns = Array.from(document.querySelectorAll('.drive-btn[data-key]'));
 const controlsEl = document.querySelector('.controls');
 function syncDriveTouches(touches) {

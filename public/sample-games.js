@@ -28,8 +28,11 @@
   h1 { font-size: 24px; color: #ad97ff; font-weight: 900; }
   p { font-size: 13.5px; color: #b8b6cd; max-width: 330px; line-height: 1.5; }
   button { background: #b5fa78; color: #192310; border: none; padding: 11px 26px; border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
+  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+    .hud, .wrap, .vibe-pc-keys { width: min(92vw, 680px, calc((100dvh - 135px) * 520 / 420)); max-width: none !important; }
+  }
 </style>
-<script src="__ASSET_BASE__/games/game-audio.js?v=1"></script>
+<script src="__ASSET_BASE__/games/game-audio.js?v=2"></script>
 </head>
 <body>
   <div class="hud"><div>SCORE <span id="score" class="mint">0</span></div><div>WAVE <span id="wave" class="lav">1</span></div><div id="lives" class="lav">♥♥♥</div></div>
@@ -44,7 +47,7 @@
     <button type="button" class="fire-btn" id="bf">🚀 발사</button>
   </div>
 <script>
-window.VibeAudio?.init({ bgmUrl: '__ASSET_BASE__/assets/audio/bgm-cosmic-shooter.mp3', volume: 0.24, mountSelector: '.hud' });
+window.VibeAudio?.init({ bgmUrl: '__ASSET_BASE__/assets/audio/bgm-cosmic-shooter.mp3', volume: 0.24, mountSelector: '.hud', pcKeys: [['◀▶ / A D / 마우스', '우주선 이동'], ['Space', '레이저 발사'], ['Enter', '출격']] });
 const bgImg = new Image(); bgImg.src = '__ASSET_BASE__/assets/games/cosmic-bg.jpg';
 const shipImg = new Image(); shipImg.src = '__ASSET_BASE__/assets/games/space-ship.svg';
 const c = document.getElementById('c'), ctx = c.getContext('2d'), ov = document.getElementById('ov'), btn = document.getElementById('btn');
@@ -94,8 +97,8 @@ function loop() {
   }
   requestAnimationFrame(loop);
 }
-window.addEventListener('keydown', e => { if (['ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault(); keys[e.key] = true; if (e.key === ' ' && run) fire(); });
-window.addEventListener('keyup', e => { keys[e.key] = false; });
+window.addEventListener('keydown', e => { const k = window.VibeAudio ? window.VibeAudio.normKey(e) : e.key; if (['ArrowLeft','ArrowRight',' '].includes(k)) e.preventDefault(); keys[k] = true; if (k === ' ' && run) fire(); });
+window.addEventListener('keyup', e => { const k = window.VibeAudio ? window.VibeAudio.normKey(e) : e.key; keys[k] = false; });
 let dragShip = false;
 function moveShipTo(clientX) { const r = c.getBoundingClientRect(); ship.x = Math.max(24, Math.min(496, ((clientX - r.left)/r.width)*520)); }
 c.addEventListener('mousemove', e => { if (run) moveShipTo(e.clientX); });
@@ -136,8 +139,11 @@ btn.addEventListener('click', () => { reset(); ov.classList.add('hidden'); run =
   .overlay.hidden { display: none; }
   h1 { font-size: 24px; color: #b5fa78; font-weight: 900; } p { font-size: 13.5px; color: #b8b6cd; max-width: 320px; line-height: 1.5; }
   button { background: #b5fa78; color: #192310; border: none; padding: 11px 26px; border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
+  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+    .hud, .wrap, .vibe-pc-keys { width: min(92vw, 680px, calc((100dvh - 135px) * 520 / 420)); max-width: none !important; }
+  }
 </style>
-<script src="__ASSET_BASE__/games/game-audio.js?v=1"></script>
+<script src="__ASSET_BASE__/games/game-audio.js?v=2"></script>
 </head>
 <body>
   <div class="hud"><div>점수 <span id="sc" style="color:#b5fa78;">0</span></div><div>최고 기록 <span id="best" style="color:#ad97ff;">0</span></div></div>
@@ -149,7 +155,7 @@ btn.addEventListener('click', () => { reset(); ov.classList.add('hidden'); run =
     <button type="button" id="br">오른쪽 ▶</button>
   </div>
 <script>
-window.VibeAudio?.init({ bgmUrl: '__ASSET_BASE__/assets/audio/bgm-mint-jump.mp3', volume: 0.24, mountSelector: '.hud' });
+window.VibeAudio?.init({ bgmUrl: '__ASSET_BASE__/assets/audio/bgm-mint-jump.mp3', volume: 0.24, mountSelector: '.hud', pcKeys: [['◀▶ / A D / 마우스', '좌우 이동'], ['Enter', '시작']] });
 const bgImg = new Image(); bgImg.src = '__ASSET_BASE__/assets/games/mint-bg.jpg';
 const c = document.getElementById('c'), ctx = c.getContext('2d'), ov = document.getElementById('ov'), btn = document.getElementById('btn');
 const scEl = document.getElementById('sc'), bestEl = document.getElementById('best'), msgEl = document.getElementById('msg');
@@ -175,8 +181,8 @@ function loop() {
   ctx.fillStyle = '#f472b6'; ctx.fillRect(p.x - 9, p.y + 1, 3, 2); ctx.fillRect(p.x + 6, p.y + 1, 3, 2);
   requestAnimationFrame(loop);
 }
-window.addEventListener('keydown', e => { if (['ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault(); keys[e.key] = true; });
-window.addEventListener('keyup', e => { keys[e.key] = false; });
+window.addEventListener('keydown', e => { const k = window.VibeAudio ? window.VibeAudio.normKey(e) : e.key; if (['ArrowLeft','ArrowRight',' '].includes(k)) e.preventDefault(); keys[k] = true; });
+window.addEventListener('keyup', e => { const k = window.VibeAudio ? window.VibeAudio.normKey(e) : e.key; keys[k] = false; });
 let dragJump = false;
 function steerTo(clientX) { const r = c.getBoundingClientRect(); p.vx = (((clientX - r.left)/r.width)*520 - p.x) * 0.14; }
 c.addEventListener('mousemove', e => { if (run) steerTo(e.clientX); });
@@ -217,8 +223,11 @@ btn.addEventListener('click', () => { init(); ov.classList.add('hidden'); run = 
   .overlay.hidden { display: none; }
   h1 { font-size: 24px; color: #f472b6; font-weight: 900; } p { font-size: 13.5px; color: #b8b6cd; max-width: 310px; line-height: 1.5; }
   button { background: #b5fa78; color: #192310; border: none; padding: 11px 26px; border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
+  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+    .hud, .wrap, .vibe-pc-keys { width: min(92vw, 600px, calc((100dvh - 135px) * 440 / 396)); max-width: none !important; }
+  }
 </style>
-<script src="__ASSET_BASE__/games/game-audio.js?v=1"></script>
+<script src="__ASSET_BASE__/games/game-audio.js?v=2"></script>
 </head>
 <body>
   <div class="hud"><div>STAGE <span id="st" style="color:#ad97ff;">1 / 2</span></div><div>TIME <span id="tm" style="color:#b5fa78;">0.0s</span></div></div>
@@ -232,7 +241,7 @@ btn.addEventListener('click', () => { init(); ov.classList.add('hidden'); run = 
     <button type="button" class="dr" data-dx="1" data-dy="0" aria-label="오른쪽">▶</button>
   </div>
 <script>
-window.VibeAudio?.init({ bgmUrl: '__ASSET_BASE__/assets/audio/bgm-neon-maze.mp3', volume: 0.24, mountSelector: '.hud' });
+window.VibeAudio?.init({ bgmUrl: '__ASSET_BASE__/assets/audio/bgm-neon-maze.mp3', volume: 0.24, mountSelector: '.hud', pcKeys: [['◀▶▲▼ / WASD', '구슬 이동'], ['Enter', '시작']] });
 const bgImg = new Image(); bgImg.onload = () => draw(); bgImg.src = '__ASSET_BASE__/assets/games/maze-bg.jpg';
 const maps = [['###########','#S..#.....#','###.#.###.#','#...#...#.#','#.#####.#.#','#.....#...#','#.###.###.#','#.#.......#','#.#.#####E#','###########'],['###########','#S#...#...#','#.#.#.#.#.#','#...#...#.#','###.#####.#','#...#.....#','#.###.###.#','#...#.#...#','###...#..E#','###########']];
 const c = document.getElementById('c'), ctx = c.getContext('2d'), ov = document.getElementById('ov'), btn = document.getElementById('btn');
@@ -266,7 +275,7 @@ function move(dx, dy) {
     }
   }
 }
-window.addEventListener('keydown', e => { if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault(); if (e.key === 'ArrowUp') move(0, -1); if (e.key === 'ArrowDown') move(0, 1); if (e.key === 'ArrowLeft') move(-1, 0); if (e.key === 'ArrowRight') move(1, 0); });
+window.addEventListener('keydown', e => { const k = window.VibeAudio ? window.VibeAudio.normKey(e) : e.key; if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k)) e.preventDefault(); if (k === 'ArrowUp' || k === 'w') move(0, -1); if (k === 'ArrowDown' || k === 's') move(0, 1); if (k === 'ArrowLeft' || k === 'a') move(-1, 0); if (k === 'ArrowRight' || k === 'd') move(1, 0); });
 document.querySelectorAll('.dpad button').forEach(el => {
   el.addEventListener('pointerdown', e => { e.preventDefault(); move(Number(el.dataset.dx), Number(el.dataset.dy)); });
 });
@@ -297,7 +306,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       artAccent: '#4ade80',
       artIcon: '🏝️',
       description: '섬을 산책하며 나무에서 사과를 따고, 바닷가에서 물고기를 낚아 벨을 모아요.',
-      controls: '방향키 또는 터치 패드 이동, 채집/낚시 버튼(화면 터치)',
+      controls: 'PC: 방향키/WASD 이동 · Space/클릭 채집·낚시 (모바일: 패드)',
       promptNote: '바닷가와 나무가 있는 아기자기한 섬에서 사과를 따고 물고기를 낚는 힐링 게임 만들어줘!',
       type: 'url',
       url: '/games/animal-crossing.html',
@@ -318,7 +327,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       artAccent: '#38bdf8',
       artIcon: '💦',
       description: '물풍선을 놓아 상자를 부수고 물줄기 파워업을 먹어 상대 로봇을 가두세요.',
-      controls: '방향키 또는 터치 패드 이동, 물풍선 버튼',
+      controls: 'PC: 방향키/WASD 이동 · Space 물풍선 놓기 (모바일: 패드)',
       promptNote: '물풍선을 놓고 십자 물줄기로 상자와 AI 로봇을 터트리는 탑뷰 액션 게임 만들어줘!',
       type: 'url',
       url: '/games/crazy-arcade.html',
@@ -339,7 +348,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       artAccent: '#b5fa78',
       artIcon: '🏎️',
       description: '코너를 돌며 부스터를 채우고 N2O 급가속으로 3바퀴를 먼저 완주하세요.',
-      controls: '방향키 또는 터치 운전 버튼, 부스터 버튼',
+      controls: 'PC: 방향키/WASD 주행 · Space/Shift 부스터 (모바일: 터치 버튼)',
       promptNote: '탑뷰 트랙을 3바퀴 돌고 코너에서 게이지를 모아 스페이스바로 부스터를 쓰는 카트 레이싱 만들어줘!',
       type: 'url',
       url: '/games/kartrider.html',
@@ -360,7 +369,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       artAccent: '#fde047',
       artIcon: '🍁',
       description: '발판을 오르내리며 통통 튀는 슬라임을 사냥하고 경험치를 모아 레벨업하세요.',
-      controls: '◀ ▶ 이동, ▲ 점프, ⚔️ 공격 버튼 (키보드/터치 지원)',
+      controls: 'PC: ◀▶/AD 이동 · ▲/W 점프 · Space/Z 공격 (모바일: 터치)',
       promptNote: '2단 발판 맵에서 슬라임을 검으로 사냥해 경험치와 메소를 얻고 레벨업하는 RPG 게임 만들어줘!',
       type: 'url',
       url: '/games/maplestory.html',
@@ -381,7 +390,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       artAccent: '#38bdf8',
       artIcon: '⛏️',
       description: '땅속 다이아몬드를 캐고 잔디·나무·벽돌 블록으로 나만의 건축물을 쌓아보세요.',
-      controls: '상단 도구 선택 후 화면 터치(클릭) 채굴/설치, 하단 이동·점프',
+      controls: 'PC: ◀▶/AD 이동 · Space/W 점프 · 숫자 1~5 도구 · 클릭 채굴/설치',
       promptNote: '블록을 클릭해서 캐고 흙·나무·벽돌 블록을 골라 자유롭게 쌓을 수 있는 2D 블록 게임 만들어줘!',
       type: 'url',
       url: '/games/minecraft.html',
@@ -402,7 +411,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       artAccent: '#ad97ff',
       artIcon: '🧱',
       description: '용암과 움직이는 발판을 넘어 초록 체크포인트를 지나 트로피에 도달하세요.',
-      controls: '◀ ▶ 이동, ▲ 점프 (키보드/터치 버튼 지원)',
+      controls: 'PC: ◀▶/AD 이동 · Space/▲/W 점프 (모바일: 터치 패드)',
       promptNote: '용암 장애물과 움직이는 발판, 체크포인트 깃발이 있는 횡스크롤 오비 점프맵 게임 만들어줘!',
       type: 'url',
       url: '/games/roblox-obby.html',
@@ -423,7 +432,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       artAccent: '#f43f5e',
       artIcon: '🔴',
       description: '야생 몬스터의 체력을 깎은 뒤 몬스터볼을 던져 도감을 채워보세요.',
-      controls: '화면 터치(클릭)로 기술 선택 및 배틀',
+      controls: 'PC: 숫자키 1~4 기술 · Space/Enter 다음 배틀 · 마우스 클릭',
       promptNote: '공격·속성스킬·회복·몬스터볼 포획 버튼이 있는 턴제 몬스터 배틀 게임 만들어줘!',
       type: 'url',
       url: '/games/pokemon-battle.html',
@@ -444,7 +453,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       artAccent: '#f59e0b',
       artIcon: '🍪',
       description: '2단 점프와 슬라이드로 장애물을 피하며 젤리를 먹고 끝까지 달려보세요.',
-      controls: '▲ 2단 점프 · ▼ 슬라이드 버튼 (키보드/터치 지원)',
+      controls: 'PC: Space/▲/W 2단 점프 · ▼/S 슬라이드 (모바일: 터치 버튼)',
       promptNote: '2단 점프와 슬라이드 버튼으로 낮고 높은 장애물을 피하며 젤리를 먹는 쿠키 러너 게임 만들어줘!',
       type: 'url',
       url: '/games/cookie-run.html',
@@ -465,7 +474,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       artAccent: '#f472b6',
       artIcon: '🐶',
       description: '60초 동안 귀여운 동물 블록 3개 이상을 연결해 연쇄 콤보 점수를 터트리세요.',
-      controls: '이웃한 두 블록을 터치하거나 드래그해 자리 바꾸기',
+      controls: '마우스 클릭(터치)으로 이웃한 두 블록 교환 · Space/Enter 다음',
       promptNote: '7x7 격자에서 동물 이모지 블록을 바꿔 3개 이상 맞추고 60초 안에 고득점을 노리는 3매치 퍼즐 만들어줘!',
       type: 'url',
       url: '/games/anipang.html',
@@ -486,7 +495,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       artAccent: '#ef4444',
       artIcon: '🍄',
       description: '? 블록에서 코인과 버섯을 먹고 적을 밟으며 결승 깃발까지 모험하세요.',
-      controls: '◀ ▶ 이동, ▲ 점프 (키보드/터치 버튼 지원)',
+      controls: 'PC: ◀▶/AD 이동 · Space/▲/W 점프 (모바일: 터치 패드)',
       promptNote: '물음표 블록을 쳐서 코인과 커지는 버섯을 얻고 적을 밟아 깃발에 도달하는 횡스크롤 점프 게임 만들어줘!',
       type: 'url',
       url: '/games/super-mario.html',
@@ -507,7 +516,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       artAccent: '#4ade80',
       artIcon: '⚽',
       description: '골키퍼의 움직임을 피해 골대 구석을 겨냥해 짜릿한 승부차기 골을 넣으세요.',
-      controls: '골대 위 원하는 방향 터치 또는 하단 슛 버튼',
+      controls: 'PC: ◀▲▶/AWD/1~3 슛 · 클릭 조준 슛 · Space/Enter 다음',
       promptNote: '골대 안을 클릭해 슛을 차고 AI 골키퍼와 5라운드 승부차기를 펼치는 축구 게임 만들어줘!',
       type: 'url',
       url: '/games/soccer.html',
@@ -528,7 +537,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       artAccent: '#f97316',
       artIcon: '🏀',
       description: '60초 동안 움직이는 농구 골대를 향해 공을 던져 연속 클린샷에 도전하세요.',
-      controls: '손가락/마우스 드래그로 궤적 조준 슛 (탭으로 퀵슛)',
+      controls: 'PC: 마우스 드래그 또는 ◀▶▲▼/WASD 조준 + Space 슛',
       promptNote: '포물선 물리 엔진으로 농구공을 드래그해 움직이는 골대에 넣는 60초 농구 슈팅 게임 만들어줘!',
       type: 'url',
       url: '/games/basketball.html',
@@ -549,7 +558,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       artAccent: '#fde047',
       artIcon: '✈️',
       description: '바다 위를 날며 적 전투기 편대를 격추하고 P 파워업 아이템을 획득하세요.',
-      controls: '화면 드래그 또는 방향 패드로 조종 (자동 미사일 발사)',
+      controls: 'PC: 방향키/WASD/마우스 조종 (자동 발사, 모바일: 드래그/패드)',
       promptNote: '바다와 섬 위를 날며 적 전투기를 격추하고 P 아이템으로 3방향 샷을 쏘는 1942 스타일 비행 슈팅 만들어줘!',
       type: 'url',
       url: '/games/1942.html',
@@ -567,7 +576,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       genre: '슈팅',
       englishTag: 'COSMIC SHOOTER',
       description: '우주선을 타고 날아오는 운석을 격추해 보세요.',
-      controls: '방향키, 화면 드래그, 또는 터치 버튼 이동 (자동 발사)',
+      controls: 'PC: ◀▶/AD/마우스 이동 · Space 레이저 발사 (자동 발사)',
       promptNote: '어두운 우주 배경에서 우주선을 조종해 날아오는 운석을 격추하는 슈팅 게임 만들어줘.',
       type: 'html',
       isSample: true,
@@ -586,7 +595,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       genre: '액션',
       englishTag: 'MINT JUMP',
       description: '발판을 기억하고 순서대로 점프해 정상에 도착하세요.',
-      controls: '방향키, 화면 드래그, 또는 터치 버튼으로 좌우 이동',
+      controls: 'PC: ◀▶/AD/마우스 좌우 이동 (모바일: 드래그/패드)',
       promptNote: '민트색 발판을 밟고 위로 계속 올라가는 점프 액션 게임 만들어줘.',
       type: 'html',
       isSample: true,
@@ -605,7 +614,7 @@ btn.addEventListener('click', () => { ov.classList.add('hidden'); run = true; st
       genre: '퍼즐',
       englishTag: 'NEON MAZE',
       description: '빛나는 네온 미로를 탐색해 출구를 찾으세요.',
-      controls: '방향키, 화면 스와이프, 또는 터치 패드(▲▼◀▶) 이동',
+      controls: 'PC: 방향키/WASD 이동 (모바일: 스와이프/패드)',
       promptNote: '네온 핑크 벽으로 이루어진 2단계 미로 탈출 퍼즐 게임 만들어줘.',
       type: 'html',
       isSample: true,

@@ -22,8 +22,11 @@
     .ctrl button{font-size:14.5px;min-height:58px}
     .overlay h2{font-size:18px!important}
   }
+  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+    .hud, .wrap, .story-bar, .vibe-pc-keys { max-width: none; width: min(94vw, 820px, calc((100dvh - 165px) * 640 / 320)); }
+  }
 </style>
-<script src="/games/game-audio.js?v=1"></script>
+<script src="/games/game-audio.js?v=2"></script>
 </head>
 <body>
 <div class="hud">
@@ -60,7 +63,7 @@
   const ov = document.getElementById('ov'), ovDesc = document.getElementById('ovDesc');
   const startBtn = document.getElementById('startBtn'), storyText = document.getElementById('storyText');
 
-  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-cookie-run.mp3', volume: 0.24, mountSelector: '.hud' });
+  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-cookie-run.mp3', volume: 0.24, mountSelector: '.hud', pcKeys: [['▲ / W / Space', '점프 (2단 가능)'], ['▼ / S (누르기)', '슬라이드'], ['Enter', '시작']] });
   const bgImg = new Image(); bgImg.src = '/assets/games/cookie-bg.svg';
   const heroImg = new Image(); heroImg.src = '/assets/games/cookie-hero.svg';
   let ac;
@@ -105,12 +108,14 @@
   }
 
   window.addEventListener('keydown', e => {
-    if (['ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
-    if (e.key === 'ArrowUp' || e.key === ' ') jump();
-    if (e.key === 'ArrowDown') ck.slide = true;
+    const k = window.VibeAudio ? window.VibeAudio.normKey(e) : e.key;
+    if (['ArrowUp', 'ArrowDown', ' '].includes(k)) e.preventDefault();
+    if (k === 'ArrowUp' || k === 'w' || k === ' ') jump();
+    if (k === 'ArrowDown' || k === 's') ck.slide = true;
   });
   window.addEventListener('keyup', e => {
-    if (e.key === 'ArrowDown') ck.slide = false;
+    const k = window.VibeAudio ? window.VibeAudio.normKey(e) : e.key;
+    if (k === 'ArrowDown' || k === 's') ck.slide = false;
   });
   document.getElementById('jBtn').onpointerdown = e => { e.preventDefault(); jump(); };
   const sBtn = document.getElementById('sBtn');

@@ -56,6 +56,10 @@
     background: #fde047; color: #1e293b; border: none; padding: 11px 24px;
     border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer;
   }
+  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+    .hud, .stage { width: min(94vw, 760px, calc((100dvh - 125px) * 560 / 400)); }
+    .vibe-pc-keys { max-width: 760px !important; }
+  }
 </style>
 </head>
 <body>
@@ -85,9 +89,9 @@
       <button type="button" class="pad-btn atk" id="atkBtn">⚔️ 공격</button>
     </div>
   </div>
-<script src="/games/game-audio.js?v=1"></script>
+<script src="/games/game-audio.js?v=2"></script>
 <script>
-VibeAudio.init({ bgmUrl: '/assets/audio/bgm-maplestory.mp3', volume: 0.25 });
+VibeAudio.init({ bgmUrl: '/assets/audio/bgm-maplestory.mp3', volume: 0.25, pcKeys: [['◀▶ / A D', '이동'], ['▲ / W', '점프'], ['Space / Z / X', '검 공격']] });
 const loadImg = s => { const i = new Image(); i.src = s; return i; };
 const mapleBgs = [
   loadImg('/assets/games/maple-bg.jpg'),
@@ -268,12 +272,13 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 window.addEventListener('keydown', e => {
-  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
-  keys[e.key] = true;
-  if ((e.key === 'ArrowUp' || e.key === 'w') && run && hero.grounded) { hero.vy = -10.4; sfx(420, 0.08); }
-  if (e.key === ' ' || e.key === 'z' || e.key === 'Z') attack();
+  const k = VibeAudio.normKey(e);
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(k)) e.preventDefault();
+  keys[k] = true;
+  if ((k === 'ArrowUp' || k === 'w') && run && hero.grounded) { hero.vy = -10.4; sfx(420, 0.08); }
+  if (k === ' ' || k === 'z' || k === 'x') attack();
 });
-window.addEventListener('keyup', e => { keys[e.key] = false; });
+window.addEventListener('keyup', e => { keys[VibeAudio.normKey(e)] = false; });
 const moveGroup = document.querySelector('.ctrl-group');
 const moveBtns = Array.from(document.querySelectorAll('.pad-btn[data-key]'));
 function syncMoveTouches(touches) {

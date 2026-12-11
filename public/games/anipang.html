@@ -16,8 +16,12 @@
   .tile.sel{border-color:#db2777;transform:scale(1.08);background:#fdf2f8}
   .tile.bomb{background:linear-gradient(135deg,#fef08a,#fca5a5);border-color:#ef4444}
   .btn{margin-top:10px;min-height:44px;padding:10px 24px;border:none;border-radius:999px;background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;font-weight:900;font-size:14px;cursor:pointer;display:none;touch-action:manipulation}
+  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+    .mascot-bar,.hud,.vibe-pc-keys{max-width:480px !important;width:min(92vw,480px)}
+    .grid{width:min(92vw,480px,calc(100dvh - 230px))}
+  }
 </style>
-<script src="/games/game-audio.js?v=1"></script>
+<script src="/games/game-audio.js?v=2"></script>
 </head>
 <body>
 <div class="mascot-bar">
@@ -43,7 +47,7 @@
     { name: 'STAGE 3/3 · 율하 동물 대축제', goal: 1450, time: 60, story: '마지막 대축제 피날레! 1,450점을 달성해 최고의 파티를 완성해요!' }
   ];
 
-  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-anipang.mp3', volume: 0.24, mountSelector: '.hud' });
+  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-anipang.mp3', volume: 0.24, mountSelector: '.hud', pcKeys: [['마우스 클릭', '동물 블록 바꾸기'], ['Space / Enter', '다음 스테이지']] });
   let ac;
   function tone(f, d = 0.08, type = 'sine', v = 0.1) {
     if (window.VibeAudio) { window.VibeAudio.tone(f, d, type, v); return; }
@@ -250,6 +254,12 @@
       startStage(0);
     }
   };
+  window.addEventListener('keydown', e => {
+    if ((e.key === ' ' || e.key === 'Enter') && nextBtn.style.display !== 'none') {
+      e.preventDefault();
+      nextBtn.click();
+    }
+  });
 
   startStage(0);
 })();

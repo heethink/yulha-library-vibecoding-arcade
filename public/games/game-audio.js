@@ -202,6 +202,8 @@
     });
     muteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      muteBtn.blur();
+      try { global.focus(); } catch {}
       muted = !muted;
       try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch {}
       syncMuteUI();
@@ -226,6 +228,142 @@
     }
   }
 
+  let pcInstalled = false;
+
+  function normKey(e) {
+    const codeMap = {
+      KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd',
+      KeyZ: 'z', KeyX: 'x', Space: ' ',
+      Digit1: '1', Digit2: '2', Digit3: '3', Digit4: '4', Digit5: '5',
+      Numpad1: '1', Numpad2: '2', Numpad3: '3', Numpad4: '4', Numpad5: '5'
+    };
+    return codeMap[e.code] || e.key;
+  }
+
+  function installPcSupport(pcKeys) {
+    if (!pcInstalled) {
+      pcInstalled = true;
+      if (!document.getElementById('vibePcStyle') && document.head) {
+        const st = document.createElement('style');
+        st.id = 'vibePcStyle';
+        st.textContent = `
+          .vibe-pc-keys {
+            display: none;
+            width: 100%;
+            max-width: 780px;
+            margin-top: 8px;
+            padding: 7px 12px;
+            border-radius: 10px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            color: #e2e8f0;
+            font-size: 12px;
+            font-weight: 700;
+            gap: 8px 14px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+          }
+          .vibe-pc-item { display: inline-flex; align-items: center; gap: 5px; }
+          .vibe-pc-keys kbd {
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-bottom-width: 2px;
+            border-radius: 6px;
+            padding: 2px 7px;
+            font-family: inherit;
+            font-size: 11px;
+            font-weight: 800;
+            color: #f8fafc;
+          }
+          .pc-key-hint { display: none; }
+          @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+            body > .pad, body > .dpad, body > .controls, body > .ctrl { display: none !important; }
+            .vibe-pc-keys { display: flex; }
+            .pc-key-hint {
+              display: inline-block;
+              margin-right: 5px;
+              padding: 1px 6px;
+              border-radius: 5px;
+              background: rgba(15, 23, 42, 0.22);
+              border: 1px solid currentColor;
+              font-size: 11px;
+              font-weight: 900;
+              opacity: 0.88;
+            }
+          }
+        `;
+        document.head.appendChild(st);
+      }
+
+      if (!global.__vibeKeyShim) {
+        global.addEventListener('message', (e) => {
+          const d = e && e.data;
+          if (!d || !d.__vibeKey) return;
+          try {
+            const ev = new KeyboardEvent(d.eventType, {
+              key: d.key,
+              code: d.code,
+              keyCode: d.keyCode,
+              which: d.keyCode,
+              bubbles: true,
+              cancelable: true
+            });
+            try {
+              Object.defineProperty(ev, 'keyCode', { get: () => d.keyCode });
+              Object.defineProperty(ev, 'which', { get: () => d.keyCode });
+            } catch {}
+            global.dispatchEvent(ev);
+          } catch {}
+        });
+      }
+
+      document.addEventListener('click', (e) => {
+        const b = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (b) setTimeout(() => { try { b.blur(); } catch {} }, 0);
+      }, true);
+
+      global.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key) || e.code === 'Space') {
+          e.preventDefault();
+        }
+        if (e.key === 'Enter' || e.code === 'Space' || e.key === ' ') {
+          const ov = document.getElementById('ov') || document.querySelector('.overlay');
+          if (ov && getComputedStyle(ov).display !== 'none') {
+            const ovBtn = ov.querySelector('button');
+            if (ovBtn && !ovBtn.disabled) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              ovBtn.click();
+              return;
+            }
+          }
+          if (e.key === 'Enter') {
+            const nextBtn = document.getElementById('nextBtn');
+            if (nextBtn && getComputedStyle(nextBtn).display !== 'none' && !nextBtn.disabled) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              nextBtn.click();
+            }
+          }
+        }
+      }, true);
+    }
+
+    if (Array.isArray(pcKeys) && pcKeys.length && document.body && !document.getElementById('vibePcKeysBar')) {
+      const bar = document.createElement('div');
+      bar.id = 'vibePcKeysBar';
+      bar.className = 'vibe-pc-keys';
+      bar.setAttribute('aria-label', 'PC 키보드 조작 안내');
+      bar.innerHTML = pcKeys.map(([k, desc]) => {
+        const safeK = String(k).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        const safeD = String(desc).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        return `<span class="vibe-pc-item"><kbd>${safeK}</kbd><span>${safeD}</span></span>`;
+      }).join('');
+      document.body.appendChild(bar);
+    }
+  }
+
   function init(opts = {}) {
     if (typeof opts.volume === 'number') bgmVolume = opts.volume;
     if (opts.bgmUrl) {
@@ -238,7 +376,10 @@
       }
       syncBgmState();
     }
-    const attach = () => mountToggleButton(opts.mountSelector);
+    const attach = () => {
+      mountToggleButton(opts.mountSelector);
+      installPcSupport(opts.pcKeys);
+    };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', attach, { once: true });
     } else {
@@ -262,6 +403,7 @@
     sfx: playSfx,
     tone,
     unlock,
+    normKey,
     isMuted: () => muted
   };
 })(window);

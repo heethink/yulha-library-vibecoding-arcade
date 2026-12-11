@@ -14,8 +14,11 @@
   .story-bar{width:100%;max-width:560px;margin-top:8px;background:rgba(30,27,75,0.94);border:1.5px solid #fb923c;border-radius:12px;padding:8px 12px;font-size:12.5px;display:flex;align-items:center;gap:10px}
   .tag{background:#f97316;color:#fff;font-weight:900;padding:3px 9px;border-radius:999px;white-space:nowrap;font-size:11.5px}
   .btn{margin-top:8px;min-height:44px;padding:11px 24px;border:none;border-radius:999px;background:linear-gradient(135deg,#f97316,#ef4444);color:#fff;font-weight:900;font-size:14px;cursor:pointer;display:none;touch-action:manipulation}
+  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+    .hud,.wrap,.story-bar,.vibe-pc-keys{max-width:none;width:min(94vw,760px,calc((100dvh - 175px) * 560 / 360))}
+  }
 </style>
-<script src="/games/game-audio.js?v=1"></script>
+<script src="/games/game-audio.js?v=2"></script>
 </head>
 <body>
 <div class="hud">
@@ -37,7 +40,7 @@
   const roundUi = document.getElementById('roundUi'), scUi = document.getElementById('scUi'), tmUi = document.getElementById('tmUi');
   const storyText = document.getElementById('storyText'), nextBtn = document.getElementById('nextBtn');
 
-  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-basketball.mp3', volume: 0.24, mountSelector: '.hud' });
+  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-basketball.mp3', volume: 0.24, mountSelector: '.hud', pcKeys: [['마우스 드래그', '포물선 조준 슛'], ['◀▶▲▼ / WASD', '각도·힘 조절'], ['Space', '슛 던지기']] });
   const bgImg = new Image(); bgImg.src = '/assets/games/basketball-bg.svg';
   const playerImg = new Image(); playerImg.src = '/assets/games/bball-player.svg';
   let ac;
@@ -63,6 +66,7 @@
   let hoop = { x: 430, y: 122, dir: 1 }, sparks = [];
   let ball = { x: 96, y: 274, vx: 0, vy: 0, fly: false, scored: false };
   let drag = null, cur = null, playerJump = 0;
+  const kbAim = { vx: 7.6, vy: -11.4, active: false };
 
   function loadRound(i) {
     rIdx = i;
@@ -113,10 +117,14 @@
     drag = null; cur = null;
   });
   window.addEventListener('keydown', e => {
-    if (e.key === ' ') {
-      e.preventDefault();
-      if (!ended && !ball.fly) launch(7.6, -11.4);
-    }
+    const k = window.VibeAudio ? window.VibeAudio.normKey(e) : e.key;
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(k)) e.preventDefault();
+    if (ended && (k === ' ' || k === 'Enter') && nextBtn.style.display !== 'none') { nextBtn.click(); return; }
+    if (k === 'ArrowLeft' || k === 'a') { kbAim.vx = Math.max(3.5, kbAim.vx - 0.55); kbAim.active = true; }
+    if (k === 'ArrowRight' || k === 'd') { kbAim.vx = Math.min(13.2, kbAim.vx + 0.55); kbAim.active = true; }
+    if (k === 'ArrowUp' || k === 'w') { kbAim.vy = Math.max(-14.8, kbAim.vy - 0.6); kbAim.active = true; }
+    if (k === 'ArrowDown' || k === 's') { kbAim.vy = Math.min(-5.5, kbAim.vy + 0.6); kbAim.active = true; }
+    if (k === ' ' && !ended && !ball.fly) launch(kbAim.vx, kbAim.vy);
   });
 
   function drawPlayer() {
@@ -236,10 +244,10 @@
       ctx.beginPath(); ctx.moveTo(hoop.x + i, hoop.y); ctx.lineTo(hoop.x + i * 0.55, hoop.y + 30); ctx.stroke();
     }
 
-    // Trajectory guide dots when dragging
-    if (drag && cur) {
-      const vx = Math.max(3, Math.min(13.5, (cur.x - drag.x) * 0.085));
-      const vy = Math.max(-15, Math.min(-4, (cur.y - drag.y) * 0.1));
+    // Trajectory guide dots when dragging or keyboard aiming
+    if ((drag && cur) || (kbAim.active && !ball.fly && !ended)) {
+      const vx = drag && cur ? Math.max(3, Math.min(13.5, (cur.x - drag.x) * 0.085)) : kbAim.vx;
+      const vy = drag && cur ? Math.max(-15, Math.min(-4, (cur.y - drag.y) * 0.1)) : kbAim.vy;
       ctx.fillStyle = 'rgba(253,224,71,0.75)';
       for (let t = 3; t <= 27; t += 4) {
         const px = ball.x + vx * t;

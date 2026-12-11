@@ -81,6 +81,10 @@
     background: #b5fa78; color: #192310; border: none; padding: 11px 24px;
     border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer;
   }
+  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+    .hud, .stage { width: min(94vw, 760px, calc((100dvh - 125px) * 580 / 410)); }
+    .vibe-pc-keys { max-width: 760px !important; }
+  }
 </style>
 </head>
 <body>
@@ -114,9 +118,9 @@
     </div>
     <button type="button" class="act-btn" id="actBtn">🍎 채집 · 🎣 낚시</button>
   </div>
-<script src="/games/game-audio.js?v=1"></script>
+<script src="/games/game-audio.js?v=2"></script>
 <script>
-VibeAudio.init({ bgmUrl: '/assets/audio/bgm-animal-crossing.mp3', volume: 0.25 });
+VibeAudio.init({ bgmUrl: '/assets/audio/bgm-animal-crossing.mp3', volume: 0.25, pcKeys: [['◀▶▲▼ / WASD', '이동'], ['Space / 클릭', '채집·낚시'], ['Enter', '시작']] });
 const loadImg = s => { const i = new Image(); i.src = s; return i; };
 const bgImg = loadImg('/assets/games/ac-bg.jpg');
 const heroImg = loadImg('/assets/games/ac-hero.png');
@@ -347,11 +351,12 @@ function loop(now) {
 }
 
 window.addEventListener('keydown', e => {
-  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
-  keys[e.key] = true;
-  if (e.key === ' ') interact();
+  const k = VibeAudio.normKey(e);
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(k)) e.preventDefault();
+  keys[k] = true;
+  if (k === ' ' || k === 'z') interact();
 });
-window.addEventListener('keyup', e => { keys[e.key] = false; });
+window.addEventListener('keyup', e => { keys[VibeAudio.normKey(e)] = false; });
 c.addEventListener('click', interact);
 const dpadEl = document.querySelector('.dpad');
 const dpadButtons = Array.from(document.querySelectorAll('.pad-btn'));

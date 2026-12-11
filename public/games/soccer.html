@@ -21,8 +21,11 @@
   @media (max-width:480px){
     .lanes button{font-size:12.5px}
   }
+  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+    .hud,.wrap,.story-bar,.lanes,.vibe-pc-keys{max-width:none;width:min(94vw,760px,calc((100dvh - 225px) * 560 / 330))}
+  }
 </style>
-<script src="/games/game-audio.js?v=1"></script>
+<script src="/games/game-audio.js?v=2"></script>
 </head>
 <body>
 <div class="hud">
@@ -38,9 +41,9 @@
   <span id="storyText">8강전! 방향 버튼을 눌러 골키퍼를 피해 3번 중 2골을 넣으면 준결승 진출!</span>
 </div>
 <div class="lanes">
-  <button id="b0" data-l="0">↙ 왼쪽 슛</button>
-  <button id="b1" data-l="1">⬆ 가운데 슛</button>
-  <button id="b2" data-l="2">↘ 오른쪽 슛</button>
+  <button id="b0" data-l="0"><span class="pc-key-hint">1 / ◀</span>↙ 왼쪽 슛</button>
+  <button id="b1" data-l="1"><span class="pc-key-hint">2 / ▲</span>⬆ 가운데 슛</button>
+  <button id="b2" data-l="2"><span class="pc-key-hint">3 / ▶</span>↘ 오른쪽 슛</button>
 </div>
 <button class="next" id="nextBtn">다음 경기 출전하기 ▶</button>
 <script>
@@ -51,7 +54,7 @@
   const nextBtn = document.getElementById('nextBtn');
   const btns = [...document.querySelectorAll('.lanes button')];
 
-  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-soccer.mp3', volume: 0.24, mountSelector: '.hud' });
+  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-soccer.mp3', volume: 0.24, mountSelector: '.hud', pcKeys: [['◀ ▲ ▶ / A W D / 1~3', '슛 방향'], ['클릭', '골대 조준 슛'], ['Space / Enter', '다음 경기']] });
   const bgImg = new Image(); bgImg.src = '/assets/games/soccer-bg.svg';
   const strikerImg = new Image(); strikerImg.src = '/assets/games/soccer-striker.svg';
   let ac;
@@ -115,10 +118,12 @@
     shoot(rx < 0.36 ? 0 : (rx > 0.64 ? 2 : 1));
   });
   window.addEventListener('keydown', e => {
-    if (['ArrowLeft', 'ArrowUp', 'ArrowRight'].includes(e.key)) e.preventDefault();
-    if (e.key === 'ArrowLeft') shoot(0);
-    if (e.key === 'ArrowUp') shoot(1);
-    if (e.key === 'ArrowRight') shoot(2);
+    const k = window.VibeAudio ? window.VibeAudio.normKey(e) : e.key;
+    if (['ArrowLeft', 'ArrowUp', 'ArrowRight', ' '].includes(k)) e.preventDefault();
+    if (roundEnded && (k === ' ' || k === 'Enter') && nextBtn.style.display !== 'none') { nextBtn.click(); return; }
+    if (k === 'ArrowLeft' || k === 'a' || k === '1') shoot(0);
+    if (k === 'ArrowUp' || k === 'w' || k === '2') shoot(1);
+    if (k === 'ArrowRight' || k === 'd' || k === '3') shoot(2);
   });
 
   function drawKeeper() {

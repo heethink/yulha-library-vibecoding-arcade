@@ -50,16 +50,20 @@
     background: rgba(15, 23, 42, 0.9); border: 1px solid #b5fa78; color: #b5fa78;
     padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; pointer-events: none;
   }
+  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+    .hotbar, .stage { width: min(94vw, 760px, calc((100dvh - 140px) * 540 / 390)); }
+    .vibe-pc-keys { max-width: 760px !important; }
+  }
 </style>
 </head>
 <body>
   <div class="hotbar">
     <div class="slots" id="slots">
-      <button class="slot active" data-tool="mine">⛏️ 캐기</button>
-      <button class="slot" data-tool="4">🪵 나무</button>
-      <button class="slot" data-tool="5">🧱 벽돌</button>
-      <button class="slot" data-tool="3">🪨 돌</button>
-      <button class="slot" data-tool="8">🔥 횃불</button>
+      <button class="slot active" data-tool="mine"><span class="pc-key-hint">1</span>⛏️ 캐기</button>
+      <button class="slot" data-tool="4"><span class="pc-key-hint">2</span>🪵 나무</button>
+      <button class="slot" data-tool="5"><span class="pc-key-hint">3</span>🧱 벽돌</button>
+      <button class="slot" data-tool="3"><span class="pc-key-hint">4</span>🪨 돌</button>
+      <button class="slot" data-tool="8"><span class="pc-key-hint">5</span>🔥 횃불</button>
     </div>
     <div class="quest" id="quest">1단계: 집 블록 4개 쌓기 (0/4)</div>
   </div>
@@ -74,9 +78,9 @@
     </div>
     <button type="button" class="pad-btn jump" id="jumpBtn">▲ 점프</button>
   </div>
-<script src="/games/game-audio.js?v=1"></script>
+<script src="/games/game-audio.js?v=2"></script>
 <script>
-VibeAudio.init({ bgmUrl: '/assets/audio/bgm-minecraft.mp3', volume: 0.24 });
+VibeAudio.init({ bgmUrl: '/assets/audio/bgm-minecraft.mp3', volume: 0.24, pcKeys: [['◀▶ / A D', '이동'], ['▲ / W / Space', '점프'], ['1~5', '도구 선택'], ['클릭', '블록 캐기·쌓기']] });
 const loadImg = s => { const i = new Image(); i.src = s; return i; };
 const mcBgDay = loadImg('/assets/games/mc-bg.jpg');
 const mcBgNight = loadImg('/assets/games/mc-bg-night.jpg');
@@ -197,11 +201,16 @@ c.addEventListener('pointerdown', e => {
   updateMission();
 });
 window.addEventListener('keydown', e => {
-  if (['ArrowUp','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
-  keys[e.key] = true;
-  if ((e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') && steve.grounded) { steve.vy = -9.5; VibeAudio.sfx('jump'); }
+  const k = VibeAudio.normKey(e);
+  if (['ArrowUp','ArrowLeft','ArrowRight',' '].includes(k)) e.preventDefault();
+  keys[k] = true;
+  if ((k === 'ArrowUp' || k === 'w' || k === ' ') && steve.grounded) { steve.vy = -9.5; VibeAudio.sfx('jump'); }
+  if (['1','2','3','4','5'].includes(k)) {
+    const slotBtn = document.querySelectorAll('#slots .slot')[Number(k) - 1];
+    if (slotBtn) slotBtn.click();
+  }
 });
-window.addEventListener('keyup', e => { keys[e.key] = false; });
+window.addEventListener('keyup', e => { keys[VibeAudio.normKey(e)] = false; });
 const moveGroup = document.querySelector('.ctrl-group');
 const moveBtns = Array.from(document.querySelectorAll('.pad-btn[data-key]'));
 function syncMoveTouches(touches) {

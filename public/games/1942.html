@@ -18,8 +18,11 @@
   .pad button:active,.pad button.is-pressed{background:#38bdf8;color:#020617;transform:scale(0.96)}
   .overlay{position:absolute;inset:0;background:rgba(2,6,23,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:22px}
   .btn{padding:11px 26px;border:none;border-radius:999px;background:linear-gradient(135deg,#0ea5e9,#ef4444);color:#fff;font-weight:900;font-size:15px;cursor:pointer;touch-action:manipulation}
+  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+    .hud,.wrap,.story-bar,.vibe-pc-keys{max-width:none;width:min(92vw,560px,calc(100dvh - 175px))}
+  }
 </style>
-<script src="/games/game-audio.js?v=1"></script>
+<script src="/games/game-audio.js?v=2"></script>
 </head>
 <body>
 <div class="hud">
@@ -56,7 +59,7 @@
   const ov = document.getElementById('ov'), ovDesc = document.getElementById('ovDesc');
   const startBtn = document.getElementById('startBtn'), storyText = document.getElementById('storyText');
 
-  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-1942.mp3', volume: 0.24, mountSelector: '.hud' });
+  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-1942.mp3', volume: 0.24, mountSelector: '.hud', pcKeys: [['◀▶▲▼ / WASD', '전투기 이동'], ['마우스 이동', '정밀 조종 (자동 발사)'], ['Enter', '출격']] });
   const bgImg = new Image(); bgImg.src = '/assets/games/1942-bg.jpg';
   const aceImg = new Image(); aceImg.src = '/assets/games/ace-plane.svg';
   const enemyImg = new Image(); enemyImg.src = '/assets/games/enemy-plane.svg';
@@ -96,10 +99,14 @@
   }
 
   window.addEventListener('keydown', e => {
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
-    keys[e.key] = true;
+    const k = window.VibeAudio ? window.VibeAudio.normKey(e) : e.key;
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(k)) e.preventDefault();
+    keys[k] = true;
   });
-  window.addEventListener('keyup', e => { keys[e.key] = false; });
+  window.addEventListener('keyup', e => {
+    const k = window.VibeAudio ? window.VibeAudio.normKey(e) : e.key;
+    keys[k] = false;
+  });
 
   const padEl = document.querySelector('.pad');
   const padMap = { bl: 'ArrowLeft', br: 'ArrowRight', bu: 'ArrowUp', bd: 'ArrowDown' };
@@ -172,8 +179,8 @@
     if (invul > 0) invul -= dt;
     if (bannerT > 0) bannerT -= dt;
 
-    const dx = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
-    const dy = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0);
+    const dx = ((keys.ArrowRight || keys.d) ? 1 : 0) - ((keys.ArrowLeft || keys.a) ? 1 : 0);
+    const dy = ((keys.ArrowDown || keys.s) ? 1 : 0) - ((keys.ArrowUp || keys.w) ? 1 : 0);
     pl.x = Math.max(26, Math.min(414, pl.x + dx * 3.4 * dt));
     pl.y = Math.max(60, Math.min(408, pl.y + dy * 3.0 * dt));
     pl.bank = dx;

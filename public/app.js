@@ -244,7 +244,7 @@
 
   function injectStorageShim(rawHtml) {
     rawHtml = String(rawHtml || '').replace(/__ASSET_BASE__/g, window.location.origin);
-    const shim = `<script>(function(){try{var t=window.localStorage;t.getItem('__test');}catch(e){var mem=function(){var d={};return{getItem:function(k){return k in d?d[k]:null;},setItem:function(k,v){d[k]=String(v);},removeItem:function(k){delete d[k];},clear:function(){d={};}};};try{Object.defineProperty(window,'localStorage',{value:mem(),configurable:true});}catch(_){}try{Object.defineProperty(window,'sessionStorage',{value:mem(),configurable:true});}catch(_){}}window.addEventListener('message',function(e){var d=e&&e.data;if(!d||!d.__vibeKey)return;try{var ev=new KeyboardEvent(d.eventType,{key:d.key,code:d.code,keyCode:d.keyCode,which:d.keyCode,bubbles:true,cancelable:true});try{Object.defineProperty(ev,'keyCode',{get:function(){return d.keyCode;}});Object.defineProperty(ev,'which',{get:function(){return d.keyCode;}});}catch(_){}document.dispatchEvent(ev);window.dispatchEvent(ev);}catch(_){}});})();<\/script>`;
+    const shim = `<script>(function(){window.__vibeKeyShim=true;try{var t=window.localStorage;t.getItem('__test');}catch(e){var mem=function(){var d={};return{getItem:function(k){return k in d?d[k]:null;},setItem:function(k,v){d[k]=String(v);},removeItem:function(k){delete d[k];},clear:function(){d={};}};};try{Object.defineProperty(window,'localStorage',{value:mem(),configurable:true});}catch(_){}try{Object.defineProperty(window,'sessionStorage',{value:mem(),configurable:true});}catch(_){}}window.addEventListener('message',function(e){var d=e&&e.data;if(!d||!d.__vibeKey)return;try{var ev=new KeyboardEvent(d.eventType,{key:d.key,code:d.code,keyCode:d.keyCode,which:d.keyCode,bubbles:true,cancelable:true});try{Object.defineProperty(ev,'keyCode',{get:function(){return d.keyCode;}});Object.defineProperty(ev,'which',{get:function(){return d.keyCode;}});}catch(_){}window.dispatchEvent(ev);}catch(_){}});})();<\/script>`;
     const headChunk = rawHtml.slice(0, 8192);
     const m = /<head[^>]*>/i.exec(headChunk);
     if (m) {
@@ -967,9 +967,16 @@
       extBtn.removeAttribute('href');
       extBtn.onclick = null;
     }
-    setTimeout(() => {
-      try { frame.focus(); } catch {}
-    }, 150);
+    function focusGameFrame() {
+      setTimeout(() => {
+        try { frame.focus(); } catch {}
+      }, 60);
+    }
+    if (!frame.dataset.vibeLoadBound) {
+      frame.dataset.vibeLoadBound = '1';
+      frame.addEventListener('load', focusGameFrame);
+    }
+    focusGameFrame();
   }
 
   function renderComments(game) {
@@ -1708,7 +1715,28 @@
     $('#reloadGameBtn').addEventListener('click', () => {
       const game = state.games.find((g) => g.id === state.currentGameId);
       if (game) loadGameIntoFrame(game);
+      $('#reloadGameBtn').blur();
     });
+    $('#gameFrame')?.addEventListener('pointerdown', () => {
+      try { $('#gameFrame').focus(); } catch {}
+    });
+    const isForwardableGameKey = (e) => (
+      ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Enter'].includes(e.key) ||
+      ['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyZ', 'KeyX', 'ShiftLeft', 'ShiftRight', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code)
+    );
+    const forwardModalKey = (eventType) => (e) => {
+      const modal = $('#playerModal');
+      if (!modal || modal.classList.contains('hidden')) return;
+      const ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)) return;
+      if (!isForwardableGameKey(e)) return;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key) || e.code === 'Space') {
+        e.preventDefault();
+      }
+      dispatchVirtualKey(eventType, e.key, e.code, e.keyCode || e.which || 0);
+    };
+    window.addEventListener('keydown', forwardModalKey('keydown'));
+    window.addEventListener('keyup', forwardModalKey('keyup'));
     $('#toggleTouchPadBtn').addEventListener('click', () => {
       const pad = $('#mobileTouchPad');
       setTouchPadVisible(pad.classList.contains('hidden'));
@@ -1776,6 +1804,8 @@
       const dlg = $('#playerDialog');
       dlg.classList.toggle('is-fullscreen');
       $('#fullscreenBtn').textContent = dlg.classList.contains('is-fullscreen') ? '기본 화면' : '전체화면';
+      $('#fullscreenBtn').blur();
+      try { $('#gameFrame')?.focus(); } catch {}
     });
 
     $('#likeGameBtn').addEventListener('click', async () => {
@@ -1804,6 +1834,8 @@
       $('#playerLikes').textContent = game.likes;
       renderShowcase();
       showToast('좋아요를 보냈어요!');
+      $('#likeGameBtn').blur();
+      try { $('#gameFrame')?.focus(); } catch {}
     });
 
     $$('.cheer-chip').forEach((chip) => {

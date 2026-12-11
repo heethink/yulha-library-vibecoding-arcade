@@ -69,6 +69,10 @@
     background: #38bdf8; color: #082f49; border: none; padding: 11px 24px;
     border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer;
   }
+  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+    .hud, .stage { width: min(94vw, 680px, calc((100dvh - 125px) * 468 / 396)); }
+    .vibe-pc-keys { max-width: 680px !important; }
+  }
 </style>
 </head>
 <body>
@@ -97,9 +101,9 @@
     </div>
     <button type="button" class="bomb-btn" id="bombBtn">💦 물풍선</button>
   </div>
-<script src="/games/game-audio.js?v=1"></script>
+<script src="/games/game-audio.js?v=2"></script>
 <script>
-VibeAudio.init({ bgmUrl: '/assets/audio/bgm-crazy-arcade.mp3', volume: 0.26 });
+VibeAudio.init({ bgmUrl: '/assets/audio/bgm-crazy-arcade.mp3', volume: 0.26, pcKeys: [['◀▶▲▼ / WASD', '이동'], ['Space / Z', '물풍선 놓기'], ['Enter', '시작']] });
 const loadImg = s => { const i = new Image(); i.src = s; return i; };
 const bgImg = loadImg('/assets/games/ca-bg.jpg');
 const heroImg = loadImg('/assets/games/ca-hero.png');
@@ -329,14 +333,15 @@ function stepMove(dx, dy) {
 }
 
 window.addEventListener('keydown', e => {
-  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+  const k = VibeAudio.normKey(e);
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(k)) e.preventDefault();
   if (!run || player.trapped > 0) return;
   let dx = 0, dy = 0;
-  if (e.key === 'ArrowLeft' || e.key === 'a') dx = -1;
-  else if (e.key === 'ArrowRight' || e.key === 'd') dx = 1;
-  else if (e.key === 'ArrowUp' || e.key === 'w') dy = -1;
-  else if (e.key === 'ArrowDown' || e.key === 's') dy = 1;
-  else if (e.key === ' ') { dropBomb(); return; }
+  if (k === 'ArrowLeft' || k === 'a') dx = -1;
+  else if (k === 'ArrowRight' || k === 'd') dx = 1;
+  else if (k === 'ArrowUp' || k === 'w') dy = -1;
+  else if (k === 'ArrowDown' || k === 's') dy = 1;
+  else if (k === ' ' || k === 'z') { dropBomb(); return; }
   stepMove(dx, dy);
 });
 
