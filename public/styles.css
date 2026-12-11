@@ -716,6 +716,8 @@ body {
 }
 
 .preview-frame {
+  position: relative;
+  z-index: 2;
   width: 200%;
   height: 200%;
   transform: scale(0.5);
@@ -724,6 +726,12 @@ body {
   pointer-events: none;
   display: block;
   background: #090913;
+}
+
+.preview-loading-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
 }
 
 .preview-url-cover {

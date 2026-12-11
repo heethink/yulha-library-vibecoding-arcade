@@ -167,12 +167,15 @@
     serverMode: false,
     firebaseMode: false,
     fbDisabled: false,
+    lastStudentSig: '',
     lastExampleSig: '',
     currentGameId: null,
     submitMode: 'html',
     pendingThumbnail: '',
     pendingFile: { name: '', code: '', size: 0, keepExisting: false }
   };
+  const htmlCache = new Map();
+  const htmlPromiseCache = new Map();
 
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -197,8 +200,11 @@
 
   function injectStorageShim(rawHtml) {
     const shim = `<script>(function(){try{var t=window.localStorage;t.getItem('__test');}catch(e){var mem=function(){var d={};return{getItem:function(k){return k in d?d[k]:null;},setItem:function(k,v){d[k]=String(v);},removeItem:function(k){delete d[k];},clear:function(){d={};}};};try{Object.defineProperty(window,'localStorage',{value:mem(),configurable:true});}catch(_){}try{Object.defineProperty(window,'sessionStorage',{value:mem(),configurable:true});}catch(_){}}})();<\/script>`;
-    if (/<head[^>]*>/i.test(rawHtml)) {
-      return rawHtml.replace(/<head[^>]*>/i, (m) => m + shim);
+    const headChunk = rawHtml.slice(0, 8192);
+    const m = /<head[^>]*>/i.exec(headChunk);
+    if (m) {
+      const idx = m.index + m[0].length;
+      return rawHtml.slice(0, idx) + shim + rawHtml.slice(idx);
     }
     return shim + rawHtml;
   }
@@ -328,15 +334,33 @@
 
   async function ensureGameHtml(game) {
     if (!game || game.type === 'url') return '';
-    if (game.htmlCode && game.htmlCode.trim()) return game.htmlCode;
+    if (game.htmlCode && game.htmlCode.trim()) {
+      htmlCache.set(game.id, game.htmlCode);
+      return game.htmlCode;
+    }
+    if (htmlCache.has(game.id)) {
+      const cached = htmlCache.get(game.id);
+      game.htmlCode = cached;
+      return cached;
+    }
     if (state.firebaseMode && Number(game.chunkCount || 0) > 0) {
-      const { db, fs } = await getFbClient();
-      const q = fs.query(fs.collection(db, 'games', game.id, 'chunks'), fs.orderBy('index', 'asc'));
-      const snap = await fs.getDocs(q);
-      const chunks = snap.docs.map((d) => d.data() || {});
-      const html = await decodeChunksToHtml(game.encoding || 'gzip-chunks', chunks);
-      game.htmlCode = html;
-      return html;
+      if (htmlPromiseCache.has(game.id)) return htmlPromiseCache.get(game.id);
+      const p = (async () => {
+        const { db, fs } = await getFbClient();
+        const q = fs.query(fs.collection(db, 'games', game.id, 'chunks'), fs.orderBy('index', 'asc'));
+        const snap = await fs.getDocs(q);
+        const chunks = snap.docs.map((d) => d.data() || {});
+        const html = await decodeChunksToHtml(game.encoding || 'gzip-chunks', chunks);
+        if (html) {
+          game.htmlCode = html;
+          htmlCache.set(game.id, html);
+        }
+        return html;
+      })().finally(() => {
+        htmlPromiseCache.delete(game.id);
+      });
+      htmlPromiseCache.set(game.id, p);
+      return p;
     }
     return '';
   }
@@ -438,7 +462,8 @@
         try {
           comments = await fbLoadComments(d.id);
         } catch {}
-        return { id: d.id, ...data, comments };
+        const cachedHtml = !data.htmlCode && htmlCache.has(d.id) ? htmlCache.get(d.id) : data.htmlCode;
+        return { id: d.id, ...data, htmlCode: cachedHtml || '', comments };
       })
     );
     const uploadedIds = new Set(uploaded.map((g) => g.id));
@@ -509,6 +534,7 @@
     if (encoded.chunkList.length > 0) {
       await fbWriteChunks(db, fs, ref.id, encoded.chunkList, onProgress);
     }
+    if (clean.htmlCode) htmlCache.set(ref.id, clean.htmlCode);
     return { id: ref.id, ...docData, htmlCode: clean.htmlCode, comments: [] };
   }
 
@@ -537,6 +563,7 @@
     };
 
     if (clean.type === 'url') {
+      htmlCache.delete(editId);
       await fbDeleteChunks(db, fs, editId);
       updateData.htmlCode = '';
       updateData.encoding = 'plain';
@@ -544,6 +571,7 @@
     } else if (payload.keepExistingFile && Number(existing.chunkCount || 0) > 0) {
       updateData.fileName = existing.fileName || '';
     } else {
+      htmlCache.delete(editId);
       await fbDeleteChunks(db, fs, editId);
       const encoded = await encodeHtmlForStorage(clean.htmlCode);
       updateData.htmlCode = encoded.htmlCode;
@@ -553,6 +581,7 @@
       if (encoded.chunkList.length > 0) {
         await fbWriteChunks(db, fs, editId, encoded.chunkList, onProgress);
       }
+      if (clean.htmlCode) htmlCache.set(editId, clean.htmlCode);
       return;
     }
     await fs.updateDoc(fs.doc(db, 'games', editId), updateData);
@@ -569,6 +598,7 @@
       const inputHash = await sha256Hex(rawPin);
       if (inputHash !== existing.pinHash) throw new Error('삭제 암호가 일치하지 않습니다.');
     }
+    htmlCache.delete(editId);
     await fbDeleteChunks(db, fs, editId);
     await fs.deleteDoc(fs.doc(db, 'games', editId));
   }
@@ -579,6 +609,7 @@
     const { db, fs } = await getFbClient();
     const studentItems = state.games.filter((g) => !g.isSample);
     await Promise.all(studentItems.map(async (g) => {
+      htmlCache.delete(g.id);
       await fbDeleteChunks(db, fs, g.id);
       await fs.deleteDoc(fs.doc(db, 'games', g.id));
     }));
@@ -651,10 +682,14 @@
 
   function buildStudentPreview(game) {
     let mediaHtml = '';
+    const hasHtmlPreview = game.type !== 'url' && (Boolean(game.htmlCode && game.htmlCode.trim()) || Number(game.chunkCount || 0) > 0);
     if (game.thumbnail) {
       mediaHtml = `<img class="preview-img" src="${escapeHtml(game.thumbnail)}" alt="${escapeHtml(game.title)} 대표 이미지" loading="lazy" />`;
-    } else if (game.type !== 'url' && game.htmlCode && game.htmlCode.length <= INLINE_HTML_LIMIT) {
-      mediaHtml = `<iframe class="preview-frame" data-preview-id="${escapeHtml(game.id)}" title="${escapeHtml(game.title)} 미리보기" sandbox="allow-scripts" tabindex="-1" loading="lazy"></iframe>`;
+    } else if (hasHtmlPreview) {
+      const loadingPlaceholder = (!game.htmlCode && Number(game.chunkCount || 0) > 0)
+        ? `<div class="preview-url-cover preview-loading-layer"><span>미리보기 불러오는 중...</span><strong>${escapeHtml(game.title)}</strong></div>`
+        : '';
+      mediaHtml = `${loadingPlaceholder}<iframe class="preview-frame" data-preview-id="${escapeHtml(game.id)}" title="${escapeHtml(game.title)} 미리보기" sandbox="allow-scripts" tabindex="-1" loading="lazy"></iframe>`;
     } else {
       const subLabel = game.type === 'url' ? 'WEB LINK' : (game.fileName ? `📄 ${escapeHtml(game.fileName)}` : 'HTML GAME');
       mediaHtml = `
@@ -712,8 +747,17 @@
   function hydratePreviewFrames(container) {
     container.querySelectorAll('iframe[data-preview-id]').forEach((frame) => {
       const game = state.games.find((g) => g.id === frame.dataset.previewId);
-      if (game && game.htmlCode) {
-        frame.srcdoc = injectStorageShim(game.htmlCode);
+      if (!game || game.type === 'url') return;
+      const mountHtml = (html) => {
+        if (!html || !frame.isConnected) return;
+        const placeholder = frame.parentElement?.querySelector('.preview-loading-layer');
+        if (placeholder) placeholder.remove();
+        frame.srcdoc = injectStorageShim(html);
+      };
+      if (game.htmlCode && game.htmlCode.trim()) {
+        mountHtml(game.htmlCode);
+      } else if (Number(game.chunkCount || 0) > 0) {
+        ensureGameHtml(game).then(mountHtml).catch(() => {});
       }
     });
   }
@@ -733,11 +777,14 @@
       deleteAllBtn.classList.toggle('hidden', studentItems.length === 0);
     }
 
+    const studentSig = studentItems.map((g) => `${g.id}:${g.updatedAt || ''}:${g.likes || 0}:${g.plays || 0}:${Array.isArray(g.comments) ? g.comments.length : 0}:${g.thumbnail ? 1 : 0}:${g.title}`).join('|');
+
     if (studentItems.length === 0) {
       studentGrid.innerHTML = '';
       studentGrid.classList.add('hidden');
       studentEmpty.classList.remove('hidden');
-    } else {
+      state.lastStudentSig = '';
+    } else if (state.lastStudentSig !== studentSig) {
       studentEmpty.classList.add('hidden');
       studentGrid.classList.remove('hidden');
       studentGrid.innerHTML = studentItems.map((g) => {
@@ -765,6 +812,7 @@
           </article>
         `;
       }).join('');
+      state.lastStudentSig = studentSig;
       hydratePreviewFrames(studentGrid);
     }
 
