@@ -1,0 +1,282 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Project: Kimhae Yulha Library Vibe Coding Mini-Game Showcase (yulha-vibe-arcade)
+// Edition: Cloud Firestore Standard edition ((default) database)
+// Auth model: Public classroom showcase (unauthenticated students upload,
+//   play, like, and comment without login).
+//
+// Collection: games
+// Document ID: {gameId} (auto-generated or slug ID)
+// Fields:
+//   - title: string (required, 1..80 chars) - Game title
+//   - author: string (required, 1..40 chars) - Creator nickname
+//   - grade: string (required, 0..30 chars) - Grade / class label
+//   - genre: string (required, 0..30 chars) - Game genre
+//   - emoji: string (required, 0..12 chars) - Card emoji icon
+//   - description: string (required, 0..500 chars) - Short game summary
+//   - controls: string (required, 0..150 chars) - Control instructions
+//   - promptNote: string (required, 0..800 chars) - AI vibe coding prompt note
+//   - thumbnail: string (required, 0..400000 chars) - Optional thumbnail URL or data URI
+//   - type: string (required, 'html' | 'url') - Submission mode
+//   - htmlCode: string (required, 0..550000 chars) - Single-file HTML game source
+//   - url: string (required, 0..500 chars; if type == 'url', must be '' or start with http://, https://, or /games/)
+//   - pinHash: string (required, immutable after create, 0..128 chars) - Client SHA-256 PIN hash
+//   - hasPin: bool (required, immutable after create) - Whether an edit/delete PIN is set
+//   - isSample: bool (required, immutable after create, must be false on client create)
+//   - likes: int (required, >= 0, must be 0 on create; +1 only via reaction update)
+//   - plays: int (required, >= 0, must be 0 on create; +1 only via reaction update)
+//   - createdAt: string (required, immutable after create, 1..50 chars) - ISO 8601 timestamp string
+//   - updatedAt: string (optional on update only, 1..50 chars) - ISO 8601 timestamp string
+//
+// Subcollection: games/{gameId}/comments
+// Document ID: {commentId}
+// Note: Parent games/{gameId} doc may not exist for built-in sample games.
+// Fields:
+//   - author: string (required, 1..30 chars) - Commenter nickname
+//   - text: string (required, 1..240 chars) - Cheering comment body
+//   - createdAt: string (required, 1..50 chars) - ISO 8601 timestamp string
+//
+// Collection: stats
+// Document ID: {gameId} (supports reaction counters for built-in sample or uploaded games)
+// Fields:
+//   - likes: int (required, >= 0; 0 or 1 on create, +1 only on update)
+//   - plays: int (required, >= 0; 0 or 1 on create, +1 only on update)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Validate required fields exist on request.resource.data
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length on a given map/data object
+    function isValidString(data, field, minLen, maxLen) {
+      return data[field] is string &&
+        data[field].size() >= minLen &&
+        data[field].size() <= maxLen;
+    }
+
+    // Validate optional string field (if present, must be string within bounds)
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data, field, minLen, maxLen);
+    }
+
+    // Validate game URL format (must start with https://, http://, or /games/)
+    function isValidGameUrl(url) {
+      return url is string &&
+        (url.matches('^https://.*') ||
+         url.matches('^http://.*') ||
+         url.matches('^/games/.*'));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function requiredGameFields() {
+      return [
+        'title',
+        'author',
+        'grade',
+        'genre',
+        'emoji',
+        'description',
+        'controls',
+        'promptNote',
+        'thumbnail',
+        'type',
+        'htmlCode',
+        'url',
+        'pinHash',
+        'hasPin',
+        'isSample',
+        'likes',
+        'plays',
+        'createdAt'
+      ];
+    }
+
+    function allowedGameUpdateFields() {
+      return [
+        'title',
+        'author',
+        'grade',
+        'genre',
+        'emoji',
+        'description',
+        'controls',
+        'promptNote',
+        'thumbnail',
+        'type',
+        'htmlCode',
+        'url',
+        'pinHash',
+        'hasPin',
+        'isSample',
+        'likes',
+        'plays',
+        'createdAt',
+        'updatedAt'
+      ];
+    }
+
+    function isValidGame(data, isUpdate) {
+      return hasRequiredFields(requiredGameFields()) &&
+        (isUpdate
+          ? hasOnlyAllowedFields(allowedGameUpdateFields())
+          : hasOnlyAllowedFields(requiredGameFields())) &&
+        isValidString(data, 'title', 1, 80) &&
+        isValidString(data, 'author', 1, 40) &&
+        isValidString(data, 'grade', 0, 30) &&
+        isValidString(data, 'genre', 0, 30) &&
+        isValidString(data, 'emoji', 0, 12) &&
+        isValidString(data, 'description', 0, 500) &&
+        isValidString(data, 'controls', 0, 150) &&
+        isValidString(data, 'promptNote', 0, 800) &&
+        isValidString(data, 'thumbnail', 0, 400000) &&
+        data.type is string && data.type in ['html', 'url'] &&
+        isValidString(data, 'htmlCode', 0, 550000) &&
+        isValidString(data, 'url', 0, 500) &&
+        (data.type != 'url' || data.url == '' || isValidGameUrl(data.url)) &&
+        isValidString(data, 'pinHash', 0, 128) &&
+        data.hasPin is bool &&
+        data.isSample is bool &&
+        data.likes is int && data.likes >= 0 &&
+        data.plays is int && data.plays >= 0 &&
+        isValidString(data, 'createdAt', 1, 50) &&
+        (!isUpdate || isValidOptionalString(data, 'updatedAt', 1, 50));
+    }
+
+    function isValidGameReactionUpdate() {
+      let affected = request.resource.data.diff(resource.data).affectedKeys();
+      return (
+        affected.hasOnly(['likes']) &&
+        resource.data.likes is int &&
+        request.resource.data.likes is int &&
+        request.resource.data.likes == resource.data.likes + 1
+      ) || (
+        affected.hasOnly(['plays']) &&
+        resource.data.plays is int &&
+        request.resource.data.plays is int &&
+        request.resource.data.plays == resource.data.plays + 1
+      );
+    }
+
+    function isValidGameMetadataUpdate() {
+      return resource.data.isSample is bool &&
+        resource.data.isSample == false &&
+        isValidGame(request.resource.data, true) &&
+        areImmutableFieldsUnchanged([
+          'createdAt',
+          'isSample',
+          'likes',
+          'plays',
+          'pinHash',
+          'hasPin'
+        ]);
+    }
+
+    function isValidComment(data) {
+      return hasRequiredFields(['author', 'text', 'createdAt']) &&
+        hasOnlyAllowedFields(['author', 'text', 'createdAt']) &&
+        isValidString(data, 'author', 1, 30) &&
+        isValidString(data, 'text', 1, 240) &&
+        isValidString(data, 'createdAt', 1, 50);
+    }
+
+    function isValidStats(data) {
+      return hasRequiredFields(['likes', 'plays']) &&
+        hasOnlyAllowedFields(['likes', 'plays']) &&
+        data.likes is int && data.likes >= 0 &&
+        data.plays is int && data.plays >= 0;
+    }
+
+    function isValidStatsCreate(data) {
+      return isValidStats(data) &&
+        ((data.likes == 1 && data.plays == 0) ||
+         (data.likes == 0 && data.plays == 1) ||
+         (data.likes == 0 && data.plays == 0));
+    }
+
+    function isValidStatsUpdate() {
+      let affected = request.resource.data.diff(resource.data).affectedKeys();
+      return isValidStats(request.resource.data) && (
+        (
+          affected.hasOnly(['likes']) &&
+          resource.data.likes is int &&
+          request.resource.data.likes == resource.data.likes + 1
+        ) || (
+          affected.hasOnly(['plays']) &&
+          resource.data.plays is int &&
+          request.resource.data.plays == resource.data.plays + 1
+        )
+      );
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Uploaded classroom mini-games
+    match /games/{gameId} {
+      // Public showcase read (explicitly required for unauthenticated classroom access)
+      allow read: if true;
+
+      // Public upload of student mini-games with strict schema, type, and size bounds
+      allow create: if isValidGame(request.resource.data, false) &&
+        request.resource.data.isSample == false &&
+        request.resource.data.likes == 0 &&
+        request.resource.data.plays == 0;
+
+      // Only two safe update paths:
+      // 1. Atomic +1 increment of likes or plays only
+      // 2. Metadata/code edit of non-sample games with immutable identity/counters/PIN preserved
+      allow update: if isValidGameReactionUpdate() || isValidGameMetadataUpdate();
+
+      // Only non-sample student games can be deleted (PIN verification enforced in app UI)
+      allow delete: if resource.data.isSample is bool &&
+        resource.data.isSample == false;
+
+      // Cheering comments on both uploaded and built-in sample games
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if isValidComment(request.resource.data);
+        allow update, delete: if false;
+      }
+    }
+
+    // Reaction counters (supports likes/plays on built-in sample games and uploaded games)
+    match /stats/{gameId} {
+      allow read: if true;
+      allow create: if isValidStatsCreate(request.resource.data);
+      allow update: if isValidStatsUpdate();
+      allow delete: if false;
+    }
+
+    // Default deny for all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

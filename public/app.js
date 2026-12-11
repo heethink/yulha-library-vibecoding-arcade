@@ -165,6 +165,9 @@
   const state = {
     games: [],
     serverMode: false,
+    firebaseMode: false,
+    fbDisabled: false,
+    lastExampleSig: '',
     currentGameId: null,
     submitMode: 'html',
     pendingThumbnail: ''
@@ -253,16 +256,233 @@
     return data;
   }
 
-  async function fetchGames(silent = false) {
-    try {
-      const gamesData = await apiRequest('/api/games');
-      state.serverMode = true;
-      state.games = gamesData.games || [];
-    } catch {
-      state.serverMode = false;
-      state.games = loadLocalGames();
-      if (!silent) showToast('서버 미연결 상태라 현재 브라우저에만 저장됩니다.');
+  const FIREBASE_SDK_VER = '11.6.0';
+  let fbReadyPromise = null;
+
+  async function sha256Hex(text) {
+    const val = String(text || '');
+    if (!val) return '';
+    if (window.crypto && window.crypto.subtle) {
+      const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(val));
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
     }
+    let h = 2166136261;
+    for (let i = 0; i < val.length; i++) {
+      h ^= val.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return `fallback-${(h >>> 0).toString(16)}`;
+  }
+
+  async function getFbClient() {
+    if (!window.FIREBASE_CONFIG || !window.FIREBASE_CONFIG.projectId) {
+      throw new Error('Firebase 설정을 찾을 수 없습니다.');
+    }
+    if (!fbReadyPromise) {
+      fbReadyPromise = (async () => {
+        const [{ initializeApp, getApps }, fs] = await Promise.all([
+          import(`https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}/firebase-app.js`),
+          import(`https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}/firebase-firestore.js`)
+        ]);
+        const app = getApps().length ? getApps()[0] : initializeApp(window.FIREBASE_CONFIG);
+        const db = fs.getFirestore(app);
+        return { db, fs };
+      })();
+    }
+    return fbReadyPromise;
+  }
+
+  function validateClientGameInput(payload) {
+    const rawTitle = String(payload.title || '').trim().slice(0, 80);
+    const rawAuthor = String(payload.author || '').trim().slice(0, 40);
+    const description = String(payload.description || '').trim().slice(0, 500);
+    const controls = String(payload.controls || '').trim().slice(0, 150);
+    const thumbnail = String(payload.thumbnail || '');
+    const type = payload.type === 'url' ? 'url' : 'html';
+    const htmlCode = type === 'html' ? String(payload.htmlCode || '') : '';
+    const url = type === 'url' ? String(payload.url || '').trim() : '';
+
+    if (!rawTitle && !rawAuthor && !description && !thumbnail && !htmlCode.trim() && !url) {
+      throw new Error('게임 코드, 링크, 또는 제목 중 하나 이상을 입력해 주세요.');
+    }
+    if (type === 'url' && url && !/^(https?:\/\/|\/games\/)/i.test(url)) {
+      throw new Error('http:// 또는 https:// 주소를 입력해 주세요.');
+    }
+    if (thumbnail.length > 390000) {
+      throw new Error('대표 이미지 용량이 너무 큽니다. 더 작은 이미지를 선택해 주세요.');
+    }
+    if (htmlCode.length > 540000) {
+      throw new Error('HTML 코드 크기가 54만 자를 초과해 저장할 수 없습니다.');
+    }
+    const author = rawAuthor || '익명';
+    const title = rawTitle || (rawAuthor ? `${rawAuthor}의 미니게임` : '나만의 미니게임');
+    return {
+      title,
+      author,
+      description: description || `${author === '익명' ? '참가자' : author}님이 만든 미니게임이에요.`,
+      controls: controls || '마우스 또는 키보드로 플레이해 보세요.',
+      thumbnail,
+      type,
+      htmlCode,
+      url
+    };
+  }
+
+  async function fbLoadComments(gameId) {
+    const { db, fs } = await getFbClient();
+    const q = fs.query(fs.collection(db, 'games', gameId, 'comments'), fs.orderBy('createdAt', 'asc'));
+    const snap = await fs.getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  }
+
+  async function fbFetchGames() {
+    const { db, fs } = await getFbClient();
+    const gamesQuery = fs.query(fs.collection(db, 'games'), fs.orderBy('createdAt', 'desc'));
+    const [gamesSnap, statsSnap] = await Promise.all([
+      fs.getDocs(gamesQuery),
+      fs.getDocs(fs.collection(db, 'stats'))
+    ]);
+    const statsMap = new Map();
+    statsSnap.forEach((d) => statsMap.set(d.id, d.data() || {}));
+
+    const uploaded = await Promise.all(
+      gamesSnap.docs.map(async (d) => {
+        const data = d.data() || {};
+        let comments = [];
+        try {
+          comments = await fbLoadComments(d.id);
+        } catch {}
+        return { id: d.id, ...data, comments };
+      })
+    );
+    const uploadedIds = new Set(uploaded.map((g) => g.id));
+    const samples = (window.SAMPLE_GAMES || [])
+      .filter((g) => !uploadedIds.has(g.id))
+      .map((g) => {
+        const st = statsMap.get(g.id);
+        return {
+          ...g,
+          likes: st && typeof st.likes === 'number' ? st.likes : (g.likes || 0),
+          plays: st && typeof st.plays === 'number' ? st.plays : (g.plays || 0),
+          comments: []
+        };
+      });
+    return [...uploaded, ...samples];
+  }
+
+  async function fbCreateGame(payload) {
+    const { db, fs } = await getFbClient();
+    const clean = validateClientGameInput(payload);
+    const rawPin = String(payload.pin || '').trim().slice(0, 20);
+    const pinHash = rawPin ? await sha256Hex(rawPin) : '';
+    const docData = {
+      ...clean,
+      grade: '',
+      genre: '기타',
+      emoji: '🎮',
+      promptNote: '',
+      pinHash,
+      hasPin: Boolean(rawPin),
+      isSample: false,
+      likes: 0,
+      plays: 0,
+      createdAt: new Date().toISOString()
+    };
+    const ref = await fs.addDoc(fs.collection(db, 'games'), docData);
+    return { id: ref.id, ...docData, comments: [] };
+  }
+
+  async function fbUpdateGame(editId, payload) {
+    const { db, fs } = await getFbClient();
+    const existing = state.games.find((g) => g.id === editId);
+    if (!existing || existing.isSample) throw new Error('수정할 수 없는 작품입니다.');
+    const rawPin = String(payload.pin || '').trim();
+    if (existing.hasPin) {
+      if (!rawPin) throw new Error('등록 시 설정한 비밀번호(PIN)를 입력해 주세요.');
+      const inputHash = await sha256Hex(rawPin);
+      if (inputHash !== existing.pinHash) throw new Error('비밀번호(PIN)가 일치하지 않습니다.');
+    }
+    const clean = validateClientGameInput(payload);
+    await fs.updateDoc(fs.doc(db, 'games', editId), {
+      ...clean,
+      updatedAt: new Date().toISOString()
+    });
+  }
+
+  async function fbDeleteGame(editId, pin) {
+    const { db, fs } = await getFbClient();
+    const existing = state.games.find((g) => g.id === editId);
+    if (!existing || existing.isSample) throw new Error('삭제할 수 없는 작품입니다.');
+    if (existing.hasPin) {
+      const rawPin = String(pin || '').trim();
+      if (!rawPin) throw new Error('등록 시 설정한 비밀번호(PIN)를 입력해 주세요.');
+      const inputHash = await sha256Hex(rawPin);
+      if (inputHash !== existing.pinHash) throw new Error('비밀번호(PIN)가 일치하지 않습니다.');
+    }
+    await fs.deleteDoc(fs.doc(db, 'games', editId));
+  }
+
+  async function fbIncrementStat(game, field) {
+    const { db, fs } = await getFbClient();
+    const col = game.isSample ? 'stats' : 'games';
+    const ref = fs.doc(db, col, game.id);
+    return fs.runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        if (!game.isSample) return game[field] || 0;
+        const init = { likes: field === 'likes' ? 1 : 0, plays: field === 'plays' ? 1 : 0 };
+        tx.set(ref, init);
+        return init[field];
+      }
+      const cur = Number(snap.data()[field] || 0);
+      const next = cur + 1;
+      tx.update(ref, { [field]: next });
+      return next;
+    });
+  }
+
+  async function fbAddComment(gameId, author, text) {
+    const { db, fs } = await getFbClient();
+    const cleanAuthor = String(author || '').trim().slice(0, 30);
+    const cleanText = String(text || '').trim().slice(0, 240);
+    if (!cleanAuthor || !cleanText) throw new Error('닉네임과 응원 댓글을 모두 입력해 주세요.');
+    await fs.addDoc(fs.collection(db, 'games', gameId, 'comments'), {
+      author: cleanAuthor,
+      text: cleanText,
+      createdAt: new Date().toISOString()
+    });
+    return fbLoadComments(gameId);
+  }
+
+  async function fetchGames(silent = false) {
+    const isFirebaseHost = window.location.hostname.endsWith('.web.app') || window.location.hostname.endsWith('.firebaseapp.com');
+    if (!isFirebaseHost && !state.firebaseMode) {
+      try {
+        const gamesData = await apiRequest('/api/games');
+        state.serverMode = true;
+        state.firebaseMode = false;
+        state.games = gamesData.games || [];
+        renderShowcase();
+        return;
+      } catch {}
+    }
+
+    if (window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.projectId && !state.fbDisabled) {
+      try {
+        state.games = await fbFetchGames();
+        state.serverMode = false;
+        state.firebaseMode = true;
+        renderShowcase();
+        return;
+      } catch (err) {
+        console.warn('Firestore 연결 실패, 로컬 모드로 전환합니다:', err);
+      }
+    }
+
+    state.serverMode = false;
+    state.firebaseMode = false;
+    state.games = loadLocalGames();
+    if (!silent) showToast('서버 미연결 상태라 현재 브라우저에만 저장됩니다.');
     renderShowcase();
   }
 
@@ -377,10 +597,13 @@
       hydratePreviewFrames(studentGrid);
     }
 
+    const exampleSig = exampleItems.map((g) => g.id).join('|');
     if (exampleItems.length === 0) {
-      exampleGrid.innerHTML = '<div class="empty-box" style="grid-column:1/-1;">선택한 장르의 예시 게임이 없습니다.</div>';
-    } else {
+      exampleGrid.innerHTML = '<div class="empty-box" style="grid-column:1/-1;">표시할 미니게임이 없습니다.</div>';
+      state.lastExampleSig = '';
+    } else if (state.lastExampleSig !== exampleSig) {
       exampleGrid.innerHTML = exampleItems.map(buildExampleCard).join('');
+      state.lastExampleSig = exampleSig;
     }
   }
 
@@ -487,6 +710,20 @@
         game.plays = res.plays;
         $('#playerPlays').textContent = game.plays;
         renderShowcase();
+      } catch {}
+    } else if (state.firebaseMode) {
+      try {
+        const [plays, comments] = await Promise.all([
+          fbIncrementStat(game, 'plays'),
+          fbLoadComments(gameId)
+        ]);
+        if (state.currentGameId === gameId) {
+          game.plays = plays;
+          game.comments = comments;
+          $('#playerPlays').textContent = game.plays;
+          renderComments(game);
+          renderShowcase();
+        }
       } catch {}
     } else {
       game.plays = (game.plays || 0) + 1;
@@ -661,6 +898,13 @@
           showToast(err.message);
           return;
         }
+      } else if (state.firebaseMode) {
+        try {
+          game.likes = await fbIncrementStat(game, 'likes');
+        } catch (err) {
+          showToast(err.message || '좋아요 처리에 실패했습니다.');
+          return;
+        }
       } else {
         game.likes = (game.likes || 0) + 1;
         saveLocalGames(state.games);
@@ -694,6 +938,13 @@
           game.comments = res.comments;
         } catch (err) {
           showToast(err.message);
+          return;
+        }
+      } else if (state.firebaseMode) {
+        try {
+          game.comments = await fbAddComment(game.id, author, text);
+        } catch (err) {
+          showToast(err.message || '댓글 등록에 실패했습니다.');
           return;
         }
       } else {
@@ -778,6 +1029,15 @@
             showToast('학생 작품이 등록되었습니다.');
           }
           await fetchGames(true);
+        } else if (state.firebaseMode) {
+          if (editId) {
+            await fbUpdateGame(editId, payload);
+            showToast('작품이 업데이트되었습니다.');
+          } else {
+            await fbCreateGame(payload);
+            showToast('학생 작품이 실시간 갤러리에 등록되었습니다.');
+          }
+          await fetchGames(true);
         } else {
           if (!rawTitle && !rawAuthor && !payload.description && !payload.thumbnail && !payload.htmlCode.trim() && !payload.url) {
             throw new Error('게임 코드, 링크, 또는 제목 중 하나 이상을 입력해 주세요.');
@@ -834,6 +1094,9 @@
             body: JSON.stringify({ pin })
           });
           await fetchGames(true);
+        } else if (state.firebaseMode) {
+          await fbDeleteGame(editId, pin);
+          await fetchGames(true);
         } else {
           state.games = state.games.filter((g) => g.id !== editId);
           saveLocalGames(state.games);
@@ -887,8 +1150,8 @@
   fetchGames(true);
 
   setInterval(() => {
-    if (state.serverMode && $$('.modal:not(.hidden)').length === 0) {
+    if ((state.serverMode || state.firebaseMode) && $$('.modal:not(.hidden)').length === 0) {
       fetchGames(true);
     }
-  }, 15000);
+  }, 20000);
 })();
