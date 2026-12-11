@@ -108,6 +108,18 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+.nav-link,
+.filter-chip,
+.mode-btn,
+.cheer-chip,
+.step-row,
+.guide-check-item {
+  touch-action: manipulation;
 }
 
 html {
@@ -1665,9 +1677,43 @@ textarea {
 /* PLAYER MODAL */
 .player-dialog.is-fullscreen {
   width: 100vw;
-  height: 100vh;
-  max-height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
   border-radius: 0;
+  border: none;
+}
+
+.player-dialog.is-fullscreen .player-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.player-dialog.is-fullscreen .stage-col {
+  flex: 1;
+  min-height: 0;
+  padding: 6px;
+}
+
+.player-dialog.is-fullscreen .iframe-wrap {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+}
+
+.player-dialog.is-fullscreen .iframe-wrap iframe {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+}
+
+#toggleTouchPadBtn.is-active {
+  background: var(--mint);
+  border-color: var(--mint-border);
+  color: var(--mint-ink);
 }
 
 .player-header {
@@ -1746,6 +1792,82 @@ textarea {
   min-height: 450px;
   border: none;
   display: block;
+}
+
+.mobile-touch-pad {
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--player-header-bg);
+  border: 1px solid var(--line-purple);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  user-select: none;
+  touch-action: none;
+}
+
+.vpad-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(2, 40px);
+  gap: 5px;
+}
+
+.vpad-btn {
+  border-radius: 10px;
+  border: 1.5px solid var(--line-purple);
+  background: var(--night);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  transition: transform 0.08s, background 0.1s;
+}
+
+.vpad-btn:active,
+.vpad-btn.is-pressed {
+  background: var(--lavender);
+  color: var(--night);
+  transform: scale(0.95);
+}
+
+.vpad-up { grid-column: 2; grid-row: 1; }
+.vpad-left { grid-column: 1; grid-row: 2; }
+.vpad-down { grid-column: 2; grid-row: 2; }
+.vpad-right { grid-column: 3; grid-row: 2; }
+
+.vpad-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.vpad-act {
+  min-height: 46px;
+  padding: 0 14px;
+  font-size: 13px;
+  border-radius: 12px;
+}
+
+.vpad-act-a {
+  background: var(--mint);
+  border-color: var(--mint-border);
+  color: var(--mint-ink);
+}
+
+.vpad-act-a:active,
+.vpad-act-a.is-pressed {
+  background: var(--mint-hover);
+  color: var(--mint-ink);
 }
 
 .url-notice {
@@ -2138,6 +2260,7 @@ textarea {
   .player-body {
     grid-template-columns: 1fr;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
   .side-col {
     border-left: none;
@@ -2147,15 +2270,29 @@ textarea {
   .stage-col {
     min-height: 0;
   }
+  .iframe-wrap {
+    flex: none;
+    height: min(60dvh, 500px);
+    min-height: 360px;
+  }
+  #playerDialog.has-touch-pad .iframe-wrap {
+    height: min(46dvh, 390px);
+    min-height: 290px;
+  }
   .iframe-wrap iframe {
-    min-height: 320px;
-    height: 50dvh;
+    min-height: 0;
+    height: 100%;
   }
 }
 
 @media (max-width: 768px) {
   .container {
     width: calc(100% - 28px);
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px;
   }
   .header-inner {
     flex-wrap: wrap;
@@ -2173,8 +2310,15 @@ textarea {
   }
   .nav-link {
     text-align: center;
-    padding: 7px 4px;
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 4px;
     font-size: 13px;
+  }
+  .nav-link.active {
+    background: var(--btn-purple-bg);
   }
   .page-section {
     padding: 40px 0;
@@ -2192,6 +2336,7 @@ textarea {
   }
   .banner-actions .btn {
     flex: 1;
+    min-height: 44px;
   }
   .modal {
     padding: 0;
@@ -2211,29 +2356,83 @@ textarea {
     max-height: 92dvh;
     border-radius: 14px;
   }
+  .publish-form,
+  .guide-body {
+    -webkit-overflow-scrolling: touch;
+  }
   .player-header {
-    padding: 10px 14px;
+    position: relative;
+    padding: 10px 12px;
     gap: 8px;
+  }
+  .player-title-wrap {
+    width: calc(100% - 46px);
   }
   .player-title-wrap h2 {
     font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .player-header .btn-close {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
   .player-header-actions {
     width: 100%;
-    justify-content: flex-end;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px;
   }
-  .player-header-actions .btn {
-    min-height: 32px;
-    padding: 0 10px;
+  .player-header-actions::-webkit-scrollbar {
+    display: none;
+  }
+  .player-header-actions .btn:not(.btn-close) {
+    min-height: 36px;
+    padding: 0 11px;
     font-size: 12px;
+    flex-shrink: 0;
   }
   .stage-col {
     padding: 8px;
   }
+  .iframe-wrap {
+    height: min(63dvh, 520px);
+    min-height: 390px;
+  }
+  #playerDialog.has-touch-pad .iframe-wrap {
+    height: min(46dvh, 390px);
+    min-height: 280px;
+  }
   .iframe-wrap iframe {
-    min-height: 260px;
-    height: 46dvh;
-    max-height: 380px;
+    min-height: 0;
+    height: 100%;
+    max-height: none;
+  }
+  .cheer-chip {
+    min-height: 34px;
+    padding: 5px 11px;
+    font-size: 12px;
+  }
+  .btn-like {
+    min-height: 44px;
+  }
+  .comment-input-row .btn {
+    min-height: 44px;
+    padding: 0 16px;
+  }
+  .guide-check-item {
+    min-height: 44px;
+    align-items: center;
   }
 }
 
@@ -2300,9 +2499,52 @@ textarea {
   .step-row {
     padding: 13px 16px;
   }
+  .card-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .card-actions .btn {
+    min-height: 40px;
+  }
+  .card-actions .btn-play-full {
+    grid-column: 1 / -1;
+    min-height: 44px;
+    font-size: 14px;
+  }
   .mode-btn {
     font-size: 11.5px;
+    min-height: 42px;
     padding: 8px 4px;
+  }
+  .form-actions {
+    flex-wrap: wrap;
+  }
+  .form-actions-right {
+    width: 100%;
+  }
+  .form-actions .btn {
+    min-height: 44px;
+    flex: 1;
+  }
+  .qr-actions .btn,
+  .guide-footer .btn {
+    min-height: 44px;
+    flex: 1;
+  }
+  .mobile-touch-pad {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .vpad-dpad {
+    grid-template-columns: repeat(3, 38px);
+    grid-template-rows: repeat(2, 36px);
+    gap: 4px;
+  }
+  .vpad-act {
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 12px;
   }
   .footer-inner {
     flex-direction: column;

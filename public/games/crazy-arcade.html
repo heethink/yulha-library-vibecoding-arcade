@@ -5,20 +5,51 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>크레이지아케이드 - 물풍선 마을 구출</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
   body {
     background: #0d1629; color: #f7f5ff;
     font-family: 'Noto Sans KR', -apple-system, sans-serif;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    height: 100vh; overflow: hidden;
+    min-height: 100dvh; padding: 8px 10px; overflow-x: hidden;
   }
   .hud {
-    width: min(94vw, 468px); display: flex; justify-content: space-between;
+    width: min(94vw, 468px); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 10px;
     background: #172542; border: 1px solid #38bdf8; border-radius: 10px;
-    padding: 8px 14px; margin-bottom: 8px; font-size: 13px; font-weight: 700;
+    padding: 8px 12px; margin-bottom: 8px; font-size: 12.5px; font-weight: 700;
   }
-  .stage { position: relative; width: min(94vw, 468px); height: min(74vh, 396px); }
-  canvas { width: 100%; height: 100%; display: block; border-radius: 12px; border: 2px solid #38bdf8; }
+  .stage { position: relative; width: min(94vw, 468px); aspect-ratio: 468 / 396; }
+  canvas { width: 100%; height: 100%; display: block; border-radius: 12px; border: 2px solid #38bdf8; touch-action: none; }
+  .controls {
+    width: min(94vw, 468px); margin-top: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .dpad {
+    display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(2, 42px);
+    gap: 5px;
+  }
+  .pad-btn {
+    background: #172542; color: #f7f5ff; border: 1.5px solid #38bdf8; border-radius: 10px;
+    font-size: 16px; font-weight: 900; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; touch-action: none;
+  }
+  .pad-btn:active, .pad-btn.is-pressed { background: #38bdf8; color: #082f49; transform: scale(0.96); }
+  .pad-up { grid-column: 2; grid-row: 1; }
+  .pad-left { grid-column: 1; grid-row: 2; }
+  .pad-down { grid-column: 2; grid-row: 2; }
+  .pad-right { grid-column: 3; grid-row: 2; }
+  .bomb-btn {
+    background: linear-gradient(135deg, #38bdf8, #0284c7); color: #ffffff;
+    border: 2px solid #7dd3fc; min-height: 58px; padding: 12px 20px;
+    border-radius: 14px; font-size: 15px; font-weight: 900; cursor: pointer; touch-action: none;
+    box-shadow: 0 6px 16px rgba(56, 189, 248, 0.3);
+  }
+  .bomb-btn:active { transform: scale(0.96); }
+  @media (max-width: 520px) {
+    .overlay { padding: 14px; gap: 8px; }
+    h1 { font-size: 19px; }
+    p { font-size: 12.5px; }
+  }
   .banner {
     position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
     background: rgba(15, 23, 42, 0.92); border: 1px solid #b5fa78; color: #b5fa78;
@@ -52,10 +83,19 @@
     <div class="banner hidden" id="banner"></div>
     <div class="overlay" id="ov">
       <h1>💦 물풍선 마을 구출작전</h1>
-      <p>버블힐 마을에 해적 로봇이 쳐들어왔어요!<br>방향키로 움직이고 <b>스페이스바</b>로 물풍선을 놓아 1~3스테이지 적을 모두 가둬 터트리세요.</p>
+      <p>버블힐 마을에 해적 로봇이 쳐들어왔어요!<br>방향키(터치 패드)로 움직이고 <b>물풍선</b>을 놓아 1~3스테이지 적을 모두 가둬 터트리세요.</p>
       <div id="res" style="display:none; color:#b5fa78; font-weight:800;"></div>
       <button id="btn">마을 구하러 가기</button>
     </div>
+  </div>
+  <div class="controls" aria-label="모바일 터치 조작">
+    <div class="dpad">
+      <button type="button" class="pad-btn pad-up" data-dx="0" data-dy="-1" aria-label="위">▲</button>
+      <button type="button" class="pad-btn pad-left" data-dx="-1" data-dy="0" aria-label="왼쪽">◀</button>
+      <button type="button" class="pad-btn pad-down" data-dx="0" data-dy="1" aria-label="아래">▼</button>
+      <button type="button" class="pad-btn pad-right" data-dx="1" data-dy="0" aria-label="오른쪽">▶</button>
+    </div>
+    <button type="button" class="bomb-btn" id="bombBtn">💦 물풍선</button>
   </div>
 <script>
 const c = document.getElementById('c'), ctx = c.getContext('2d');
@@ -267,6 +307,13 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+function stepMove(dx, dy) {
+  if (!run || player.trapped > 0) return;
+  if ((dx || dy) && isFree(player.gx + dx, player.gy + dy)) {
+    player.gx += dx; player.gy += dy;
+  }
+}
+
 window.addEventListener('keydown', e => {
   if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
   if (!run || player.trapped > 0) return;
@@ -276,10 +323,32 @@ window.addEventListener('keydown', e => {
   else if (e.key === 'ArrowUp' || e.key === 'w') dy = -1;
   else if (e.key === 'ArrowDown' || e.key === 's') dy = 1;
   else if (e.key === ' ') { dropBomb(); return; }
-  if ((dx || dy) && isFree(player.gx + dx, player.gy + dy)) {
-    player.gx += dx; player.gy += dy;
-  }
+  stepMove(dx, dy);
 });
+
+document.querySelectorAll('.pad-btn').forEach(el => {
+  const dx = Number(el.dataset.dx), dy = Number(el.dataset.dy);
+  let holdTimer = null;
+  const stopHold = () => {
+    clearInterval(holdTimer); holdTimer = null;
+    el.classList.remove('is-pressed');
+  };
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    el.classList.add('is-pressed');
+    stepMove(dx, dy);
+    clearInterval(holdTimer);
+    holdTimer = setInterval(() => stepMove(dx, dy), 145);
+  });
+  el.addEventListener('pointerup', stopHold);
+  el.addEventListener('pointercancel', stopHold);
+  el.addEventListener('pointerleave', stopHold);
+});
+document.getElementById('bombBtn').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  dropBomb();
+});
+
 btn.addEventListener('click', () => {
   score = 0; scEl.textContent = '0'; player = { power: 2, maxBombs: 2 };
   loadStage(1); ov.classList.add('hidden'); run = true; lastTs = 0; requestAnimationFrame(loop);

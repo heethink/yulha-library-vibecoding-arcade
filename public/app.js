@@ -218,7 +218,7 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
   }
 
   function injectStorageShim(rawHtml) {
-    const shim = `<script>(function(){try{var t=window.localStorage;t.getItem('__test');}catch(e){var mem=function(){var d={};return{getItem:function(k){return k in d?d[k]:null;},setItem:function(k,v){d[k]=String(v);},removeItem:function(k){delete d[k];},clear:function(){d={};}};};try{Object.defineProperty(window,'localStorage',{value:mem(),configurable:true});}catch(_){}try{Object.defineProperty(window,'sessionStorage',{value:mem(),configurable:true});}catch(_){}}})();<\/script>`;
+    const shim = `<script>(function(){try{var t=window.localStorage;t.getItem('__test');}catch(e){var mem=function(){var d={};return{getItem:function(k){return k in d?d[k]:null;},setItem:function(k,v){d[k]=String(v);},removeItem:function(k){delete d[k];},clear:function(){d={};}};};try{Object.defineProperty(window,'localStorage',{value:mem(),configurable:true});}catch(_){}try{Object.defineProperty(window,'sessionStorage',{value:mem(),configurable:true});}catch(_){}}window.addEventListener('message',function(e){var d=e&&e.data;if(!d||!d.__vibeKey)return;try{var ev=new KeyboardEvent(d.eventType,{key:d.key,code:d.code,keyCode:d.keyCode,which:d.keyCode,bubbles:true,cancelable:true});try{Object.defineProperty(ev,'keyCode',{get:function(){return d.keyCode;}});Object.defineProperty(ev,'which',{get:function(){return d.keyCode;}});}catch(_){}document.dispatchEvent(ev);window.dispatchEvent(ev);}catch(_){}});})();<\/script>`;
     const headChunk = rawHtml.slice(0, 8192);
     const m = /<head[^>]*>/i.exec(headChunk);
     if (m) {
@@ -226,6 +226,37 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
       return rawHtml.slice(0, idx) + shim + rawHtml.slice(idx);
     }
     return shim + rawHtml;
+  }
+
+  function isTouchOrMobileViewport() {
+    return window.innerWidth <= 900 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  }
+
+  function setTouchPadVisible(visible) {
+    const pad = $('#mobileTouchPad');
+    const btn = $('#toggleTouchPadBtn');
+    const dialog = $('#playerDialog');
+    if (!pad || !btn || !dialog) return;
+    pad.classList.toggle('hidden', !visible);
+    dialog.classList.toggle('has-touch-pad', Boolean(visible));
+    btn.classList.toggle('is-active', Boolean(visible));
+    btn.setAttribute('aria-pressed', visible ? 'true' : 'false');
+  }
+
+  function dispatchVirtualKey(eventType, key, code, keyCode) {
+    const frame = $('#gameFrame');
+    if (!frame || !frame.contentWindow) return;
+    try {
+      frame.contentWindow.postMessage({ __vibeKey: true, eventType, key, code, keyCode }, '*');
+    } catch {}
+    try {
+      const doc = frame.contentDocument || frame.contentWindow.document;
+      if (doc) {
+        const ev = new KeyboardEvent(eventType, { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true });
+        doc.dispatchEvent(ev);
+        frame.contentWindow.dispatchEvent(ev);
+      }
+    } catch {}
   }
 
   function compressThumbnailFile(file) {
@@ -869,6 +900,7 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
       $('#gameFrame').removeAttribute('src');
       $('#playerDialog').classList.remove('is-fullscreen');
       $('#fullscreenBtn').textContent = '전체화면';
+      setTouchPadVisible(false);
       state.currentGameId = null;
     }
     if ($$('.modal:not(.hidden)').length === 0) {
@@ -949,6 +981,9 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
     } else {
       $('#playerPromptWrap').classList.add('hidden');
     }
+
+    const shouldAutoPad = Boolean(!game.isSample && game.type !== 'url' && isTouchOrMobileViewport());
+    setTouchPadVisible(shouldAutoPad);
 
     renderComments(game);
     if (game.type !== 'url' && !game.htmlCode && Number(game.chunkCount || 0) > 0) {
@@ -1618,6 +1653,33 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
     $('#reloadGameBtn').addEventListener('click', () => {
       const game = state.games.find((g) => g.id === state.currentGameId);
       if (game) loadGameIntoFrame(game);
+    });
+    $('#toggleTouchPadBtn').addEventListener('click', () => {
+      const pad = $('#mobileTouchPad');
+      setTouchPadVisible(pad.classList.contains('hidden'));
+    });
+    $$('#mobileTouchPad [data-vkey]').forEach((btn) => {
+      const key = btn.dataset.vkey;
+      const code = btn.dataset.vcode;
+      const keyCode = Number(btn.dataset.vkc || 0);
+      let active = false;
+      const press = (e) => {
+        e.preventDefault();
+        if (active) return;
+        active = true;
+        btn.classList.add('is-pressed');
+        dispatchVirtualKey('keydown', key, code, keyCode);
+      };
+      const release = () => {
+        if (!active) return;
+        active = false;
+        btn.classList.remove('is-pressed');
+        dispatchVirtualKey('keyup', key, code, keyCode);
+      };
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      btn.addEventListener('pointerleave', release);
     });
     $('#fullscreenBtn').addEventListener('click', () => {
       const dlg = $('#playerDialog');

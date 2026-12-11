@@ -5,20 +5,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>메이플스토리 - 헤네시스 용사의 모험</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
   body {
     background: #0d1b2a; color: #f7f5ff;
     font-family: 'Noto Sans KR', -apple-system, sans-serif;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    height: 100vh; overflow: hidden;
+    min-height: 100dvh; padding: 8px 10px; overflow-x: hidden;
   }
   .hud {
-    width: min(94vw, 560px); display: flex; justify-content: space-between;
+    width: min(94vw, 560px); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 10px;
     background: #1b263b; border: 1px solid #60a5fa; border-radius: 10px;
-    padding: 8px 14px; margin-bottom: 8px; font-size: 13px; font-weight: 700;
+    padding: 8px 12px; margin-bottom: 8px; font-size: 12.5px; font-weight: 700;
   }
-  .stage { position: relative; width: min(94vw, 560px); height: min(74vh, 400px); }
-  canvas { width: 100%; height: 100%; display: block; border-radius: 12px; border: 2px solid #60a5fa; }
+  .stage { position: relative; width: min(94vw, 560px); aspect-ratio: 560 / 400; }
+  canvas { width: 100%; height: 100%; display: block; border-radius: 12px; border: 2px solid #60a5fa; touch-action: none; }
+  .controls {
+    width: min(94vw, 560px); margin-top: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .ctrl-group { display: flex; gap: 8px; align-items: center; }
+  .pad-btn {
+    min-width: 56px; min-height: 50px; padding: 0 14px;
+    background: #1b263b; color: #f7f5ff; border: 1.5px solid #60a5fa; border-radius: 12px;
+    font-size: 15px; font-weight: 900; cursor: pointer; touch-action: none;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .pad-btn:active, .pad-btn.is-pressed { background: #60a5fa; color: #0d1b2a; transform: scale(0.96); }
+  .pad-btn.atk { background: #fde047; color: #1e293b; border-color: #facc15; }
+  @media (max-width: 520px) {
+    .pad-btn { min-width: 50px; min-height: 46px; padding: 0 12px; font-size: 14px; }
+    .overlay { padding: 14px; gap: 8px; }
+    h1 { font-size: 19px; }
+    p { font-size: 12.5px; }
+  }
   .banner {
     position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
     background: rgba(15, 23, 42, 0.9); border: 1px solid #fde047; color: #fde047;
@@ -51,9 +70,19 @@
     <div class="banner" id="banner">1단계: 초록 슬라임 4마리를 잡아 모험을 시작하세요!</div>
     <div class="overlay" id="ov">
       <h1>🍁 헤네시스 용사의 모험</h1>
-      <p>장로 스탠의 부탁을 들어주고 왕버섯 보스를 물리치세요!<br>◀ ▶ 이동 · <b>▲</b> 점프 · <b>스페이스바</b>로 검을 휘두릅니다.</p>
+      <p>장로 스탠의 부탁을 들어주고 왕버섯 보스를 물리치세요!<br>◀ ▶ 이동 · <b>▲</b> 점프 · <b>⚔️ 공격(스페이스바)</b>으로 몬스터를 처치합니다.</p>
       <div id="res" style="display:none; color:#b5fa78; font-weight:800;"></div>
       <button id="btn">모험 시작하기</button>
+    </div>
+  </div>
+  <div class="controls" aria-label="모바일 터치 조작">
+    <div class="ctrl-group">
+      <button type="button" class="pad-btn" data-key="ArrowLeft" aria-label="왼쪽">◀</button>
+      <button type="button" class="pad-btn" data-key="ArrowRight" aria-label="오른쪽">▶</button>
+    </div>
+    <div class="ctrl-group">
+      <button type="button" class="pad-btn" id="jumpBtn">▲ 점프</button>
+      <button type="button" class="pad-btn atk" id="atkBtn">⚔️ 공격</button>
     </div>
   </div>
 <script>
@@ -217,6 +246,23 @@ window.addEventListener('keydown', e => {
   if (e.key === ' ' || e.key === 'z' || e.key === 'Z') attack();
 });
 window.addEventListener('keyup', e => { keys[e.key] = false; });
+document.querySelectorAll('.pad-btn[data-key]').forEach(el => {
+  const k = el.dataset.key;
+  const down = e => { e.preventDefault(); keys[k] = true; el.classList.add('is-pressed'); };
+  const up = () => { keys[k] = false; el.classList.remove('is-pressed'); };
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('pointerleave', up);
+});
+document.getElementById('jumpBtn').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (run && hero.grounded) { hero.vy = -10.4; sfx(420, 0.08); }
+});
+document.getElementById('atkBtn').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  attack();
+});
 btn.addEventListener('click', () => { lv = 1; exp = 0; meso = 0; lvEl.textContent = 1; mesoEl.textContent = 0; setupStage(1); ov.classList.add('hidden'); run = true; lastTs = 0; requestAnimationFrame(loop); });
 </script>
 </body>

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=14" />
+  <link rel="stylesheet" href="/styles.css?v=15" />
 </head>
 <body id="top">
   <!-- HEADER -->
@@ -384,6 +384,7 @@
           </div>
         </div>
         <div class="player-header-actions">
+          <button id="toggleTouchPadBtn" type="button" class="btn btn-purple btn-sm" aria-pressed="false">🎮 패드</button>
           <button id="reloadGameBtn" class="btn btn-purple btn-sm">다시 실행</button>
           <button id="fullscreenBtn" class="btn btn-purple btn-sm">전체화면</button>
           <a id="openExternalBtn" class="btn btn-purple btn-sm" target="_blank" rel="noopener noreferrer">새 창 ↗</a>
@@ -399,6 +400,18 @@
               title="학생 미니게임 실행 화면"
               sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
             ></iframe>
+          </div>
+          <div id="mobileTouchPad" class="mobile-touch-pad hidden" aria-label="가상 터치 패드">
+            <div class="vpad-dpad">
+              <button type="button" class="vpad-btn vpad-up" data-vkey="ArrowUp" data-vcode="ArrowUp" data-vkc="38" aria-label="위">▲</button>
+              <button type="button" class="vpad-btn vpad-left" data-vkey="ArrowLeft" data-vcode="ArrowLeft" data-vkc="37" aria-label="왼쪽">◀</button>
+              <button type="button" class="vpad-btn vpad-down" data-vkey="ArrowDown" data-vcode="ArrowDown" data-vkc="40" aria-label="아래">▼</button>
+              <button type="button" class="vpad-btn vpad-right" data-vkey="ArrowRight" data-vcode="ArrowRight" data-vkc="39" aria-label="오른쪽">▶</button>
+            </div>
+            <div class="vpad-actions">
+              <button type="button" class="vpad-btn vpad-act vpad-act-b" data-vkey="Enter" data-vcode="Enter" data-vkc="13">B · 확인</button>
+              <button type="button" class="vpad-btn vpad-act vpad-act-a" data-vkey=" " data-vcode="Space" data-vkc="32">A · 점프/발사</button>
+            </div>
           </div>
           <div id="urlNotice" class="url-notice hidden">
             외부 링크 게임이 화면에 보이지 않으면 오른쪽 위 <b>새 창 ↗</b> 버튼을 눌러 실행해 주세요.
@@ -619,8 +632,8 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/firebase-config.js?v=14"></script>
-  <script src="/sample-games.js?v=14"></script>
-  <script src="/app.js?v=14"></script>
+  <script src="/firebase-config.js?v=15"></script>
+  <script src="/sample-games.js?v=15"></script>
+  <script src="/app.js?v=15"></script>
 </body>
 </html>

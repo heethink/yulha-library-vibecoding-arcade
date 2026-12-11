@@ -5,18 +5,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>쿠키 오븐 탈출기</title>
 <style>
-  *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#451a03;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;padding:10px;user-select:none}
-  .hud{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%;max-width:640px;margin-bottom:8px;font-weight:800;font-size:13px}
-  .pill{background:rgba(255,255,255,0.14);padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.18)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#451a03;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;padding:8px 10px;user-select:none;overflow-x:hidden}
+  .hud{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:100%;max-width:640px;margin-bottom:8px;font-weight:800;font-size:12.5px}
+  .pill{background:rgba(255,255,255,0.14);padding:5px 11px;border-radius:999px;border:1px solid rgba(255,255,255,0.18)}
   .wrap{position:relative;width:100%;max-width:640px;border-radius:18px;overflow:hidden;border:3px solid #fbbf24;box-shadow:0 16px 36px rgba(0,0,0,0.45)}
-  canvas{display:block;width:100%;height:auto;background:#fde68a}
+  canvas{display:block;width:100%;height:auto;background:#fde68a;touch-action:none}
   .story-bar{width:100%;max-width:640px;margin-top:8px;background:rgba(69,26,3,0.92);border:1.5px solid #fbbf24;border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:10px;font-size:12.5px}
   .npc-tag{background:#d97706;color:#fff;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap;font-size:11.5px}
-  .ctrl{display:flex;gap:10px;margin-top:8px}
-  .ctrl button{padding:11px 24px;border:none;border-radius:12px;background:#d97706;color:#fff;font-weight:900;font-size:15px;cursor:pointer}
-  .overlay{position:absolute;inset:0;background:rgba(69,26,3,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:22px}
-  .btn{padding:11px 26px;border:none;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-weight:900;font-size:15px;cursor:pointer}
+  .ctrl{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:640px;margin-top:8px}
+  .ctrl button{min-height:52px;padding:12px 14px;border:none;border-radius:14px;background:#d97706;color:#fff;font-weight:900;font-size:15px;cursor:pointer;touch-action:none}
+  .ctrl button:active{background:#f59e0b;transform:scale(0.97)}
+  .overlay{position:absolute;inset:0;background:rgba(69,26,3,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px}
+  .btn{min-height:44px;padding:11px 26px;border:none;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-weight:900;font-size:15px;cursor:pointer;touch-action:manipulation}
+  @media (max-width:520px){
+    .ctrl button{font-size:13.5px;min-height:50px}
+    .overlay h2{font-size:18px!important}
+  }
 </style>
 </head>
 <body>
@@ -102,9 +107,9 @@
   window.addEventListener('keyup', e => {
     if (e.key === 'ArrowDown') ck.slide = false;
   });
-  document.getElementById('jBtn').onpointerdown = jump;
+  document.getElementById('jBtn').onpointerdown = e => { e.preventDefault(); jump(); };
   const sBtn = document.getElementById('sBtn');
-  sBtn.onpointerdown = () => { ck.slide = true; };
+  sBtn.onpointerdown = e => { e.preventDefault(); ck.slide = true; };
   sBtn.onpointerup = sBtn.onpointerleave = sBtn.onpointercancel = () => { ck.slide = false; };
 
   function drawCookie() {

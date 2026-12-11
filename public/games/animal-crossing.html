@@ -5,22 +5,56 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>동물의 숲 - 율하섬 정착기</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
   body {
     background: #0d1f1c; color: #f7f5ff;
     font-family: 'Noto Sans KR', -apple-system, sans-serif;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    height: 100vh; overflow: hidden;
+    min-height: 100dvh; padding: 8px 10px; overflow-x: hidden;
   }
   .hud {
-    width: min(95vw, 580px); display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    width: min(95vw, 580px); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px;
     background: #17332d; border: 1px solid #34d399; border-radius: 10px;
-    padding: 8px 14px; margin-bottom: 8px; font-size: 13px; font-weight: 700;
+    padding: 8px 12px; margin-bottom: 8px; font-size: 12.5px; font-weight: 700;
   }
   .quest { color: #fde047; }
   .mint { color: #b5fa78; }
-  .stage { position: relative; width: min(95vw, 580px); height: min(74vh, 410px); }
-  canvas { width: 100%; height: 100%; display: block; border-radius: 12px; border: 2px solid #34d399; }
+  .stage { position: relative; width: min(95vw, 580px); aspect-ratio: 580 / 410; }
+  canvas { width: 100%; height: 100%; display: block; border-radius: 12px; border: 2px solid #34d399; touch-action: none; }
+  .controls {
+    width: min(95vw, 580px); margin-top: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .dpad {
+    display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(2, 42px);
+    gap: 5px;
+  }
+  .pad-btn {
+    background: #17332d; color: #f7f5ff; border: 1.5px solid #34d399; border-radius: 10px;
+    font-size: 16px; font-weight: 900; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; touch-action: none;
+  }
+  .pad-btn:active, .pad-btn.is-pressed { background: #34d399; color: #0d1f1c; transform: scale(0.96); }
+  .pad-up { grid-column: 2; grid-row: 1; }
+  .pad-left { grid-column: 1; grid-row: 2; }
+  .pad-down { grid-column: 2; grid-row: 2; }
+  .pad-right { grid-column: 3; grid-row: 2; }
+  .act-btn {
+    background: #b5fa78; color: #192310; border: none;
+    padding: 14px 18px; min-height: 54px; border-radius: 14px;
+    font-size: 14.5px; font-weight: 900; cursor: pointer; touch-action: none;
+    box-shadow: 0 6px 16px rgba(181, 250, 120, 0.25);
+  }
+  .act-btn:active { transform: scale(0.96); }
+  @media (max-width: 520px) {
+    .dialogue { left: 8px; right: 8px; bottom: 8px; padding: 8px 10px; gap: 8px; }
+    .npc-face { width: 34px; height: 34px; font-size: 19px; }
+    .dlg-text { font-size: 11.5px; }
+    .overlay { padding: 14px; gap: 8px; }
+    h1 { font-size: 19px; }
+    p { font-size: 12.5px; }
+  }
   .dialogue {
     position: absolute; left: 14px; right: 14px; bottom: 12px;
     background: rgba(15, 23, 42, 0.92); border: 2px solid #b5fa78; border-radius: 12px;
@@ -66,10 +100,19 @@
     </div>
     <div class="overlay" id="ov">
       <h1>🏝️ 동물의 숲: 율하섬 정착기</h1>
-      <p>율하섬에 막 이사 온 주민이 되어 3단계 미션을 깨 보세요!<br>방향키로 걷고 <b>스페이스바(또는 클릭)</b>로 나무 흔들기·낚시를 할 수 있어요.</p>
+      <p>율하섬에 막 이사 온 주민이 되어 3단계 미션을 깨 보세요!<br>방향키(터치 패드)로 걷고 <b>스페이스바 · 채집/낚시 버튼</b>으로 나무 흔들기·낚시를 할 수 있어요.</p>
       <div id="res" style="display:none; color:#fde047; font-weight:800;"></div>
       <button id="btn">이삿짐 풀기</button>
     </div>
+  </div>
+  <div class="controls" aria-label="모바일 터치 조작">
+    <div class="dpad">
+      <button type="button" class="pad-btn pad-up" data-key="ArrowUp" aria-label="위">▲</button>
+      <button type="button" class="pad-btn pad-left" data-key="ArrowLeft" aria-label="왼쪽">◀</button>
+      <button type="button" class="pad-btn pad-down" data-key="ArrowDown" aria-label="아래">▼</button>
+      <button type="button" class="pad-btn pad-right" data-key="ArrowRight" aria-label="오른쪽">▶</button>
+    </div>
+    <button type="button" class="act-btn" id="actBtn">🍎 채집 · 🎣 낚시</button>
   </div>
 <script>
 const c = document.getElementById('c'), ctx = c.getContext('2d');
@@ -301,6 +344,19 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.key] = false; });
 c.addEventListener('click', interact);
+document.querySelectorAll('.pad-btn').forEach(el => {
+  const k = el.dataset.key;
+  const down = e => { e.preventDefault(); keys[k] = true; el.classList.add('is-pressed'); };
+  const up = () => { keys[k] = false; el.classList.remove('is-pressed'); };
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('pointerleave', up);
+});
+document.getElementById('actBtn').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  interact();
+});
 btn.addEventListener('click', () => { reset(); ov.classList.add('hidden'); run = true; lastTs = 0; requestAnimationFrame(loop); });
 </script>
 </body>

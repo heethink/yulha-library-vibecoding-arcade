@@ -5,27 +5,45 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>마인크래프트 - 스티브의 블록 탐험</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
   body {
     background: #141923; color: #f7f5ff;
     font-family: 'Noto Sans KR', -apple-system, sans-serif;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    height: 100vh; overflow: hidden;
+    min-height: 100dvh; padding: 8px 10px; overflow-x: hidden;
   }
   .hotbar {
-    width: min(94vw, 540px); display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    width: min(94vw, 540px); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px;
     background: #1e293b; border: 1px solid #475569; border-radius: 10px;
-    padding: 6px 10px; margin-bottom: 6px;
+    padding: 8px 10px; margin-bottom: 8px;
   }
-  .slots { display: flex; gap: 4px; flex-wrap: wrap; }
+  .slots { display: flex; gap: 5px; flex-wrap: wrap; }
   .slot {
     border: 2px solid #475569; background: #0f172a; color: #e2e8f0;
-    padding: 4px 8px; border-radius: 7px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    padding: 5px 9px; min-height: 34px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    cursor: pointer; touch-action: manipulation;
   }
   .slot.active { border-color: #b5fa78; color: #b5fa78; background: #1e293b; }
   .quest { font-size: 12.5px; font-weight: 800; color: #fde047; }
-  .stage { position: relative; width: min(94vw, 540px); height: min(74vh, 390px); }
-  canvas { width: 100%; height: 100%; display: block; border-radius: 12px; border: 2px solid #64748b; cursor: crosshair; }
+  .stage { position: relative; width: min(94vw, 540px); aspect-ratio: 540 / 390; }
+  canvas { width: 100%; height: 100%; display: block; border-radius: 12px; border: 2px solid #64748b; cursor: crosshair; touch-action: none; }
+  .controls {
+    width: min(94vw, 540px); margin-top: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .ctrl-group { display: flex; gap: 8px; align-items: center; }
+  .pad-btn {
+    min-width: 58px; min-height: 48px; padding: 0 16px;
+    background: #1e293b; color: #f7f5ff; border: 1.5px solid #64748b; border-radius: 12px;
+    font-size: 15px; font-weight: 900; cursor: pointer; touch-action: none;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .pad-btn:active, .pad-btn.is-pressed { background: #b5fa78; color: #192310; border-color: #b5fa78; transform: scale(0.96); }
+  .pad-btn.jump { background: #38bdf8; color: #082f49; border-color: #7dd3fc; }
+  @media (max-width: 520px) {
+    .banner { font-size: 11px; padding: 4px 10px; white-space: nowrap; max-width: 94%; overflow: hidden; text-overflow: ellipsis; }
+    .pad-btn { min-width: 52px; min-height: 46px; font-size: 14px; }
+  }
   .banner {
     position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
     background: rgba(15, 23, 42, 0.9); border: 1px solid #b5fa78; color: #b5fa78;
@@ -46,7 +64,14 @@
   </div>
   <div class="stage">
     <canvas id="c" width="540" height="390"></canvas>
-    <div class="banner" id="banner">◀ ▶ 이동 · ▲ 점프 · 클릭으로 캐고 쌓기!</div>
+    <div class="banner" id="banner">◀ ▶ 이동 · ▲ 점프 · 화면 터치로 캐고 쌓기!</div>
+  </div>
+  <div class="controls" aria-label="모바일 터치 조작">
+    <div class="ctrl-group">
+      <button type="button" class="pad-btn" data-key="ArrowLeft" aria-label="왼쪽">◀</button>
+      <button type="button" class="pad-btn" data-key="ArrowRight" aria-label="오른쪽">▶</button>
+    </div>
+    <button type="button" class="pad-btn jump" id="jumpBtn">▲ 점프</button>
   </div>
 <script>
 const c = document.getElementById('c'), ctx = c.getContext('2d');
@@ -133,7 +158,8 @@ document.getElementById('slots').addEventListener('click', e => {
   tool = b.dataset.tool;
   document.querySelectorAll('.slot').forEach(s => s.classList.toggle('active', s === b));
 });
-c.addEventListener('click', e => {
+c.addEventListener('pointerdown', e => {
+  e.preventDefault();
   const r = c.getBoundingClientRect();
   const gx = Math.floor(((e.clientX - r.left)/r.width)*COLS);
   const gy = Math.floor(((e.clientY - r.top)/r.height)*ROWS);
@@ -155,6 +181,19 @@ window.addEventListener('keydown', e => {
   if ((e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') && steve.grounded) steve.vy = -9.5;
 });
 window.addEventListener('keyup', e => { keys[e.key] = false; });
+document.querySelectorAll('.pad-btn[data-key]').forEach(el => {
+  const k = el.dataset.key;
+  const down = e => { e.preventDefault(); keys[k] = true; el.classList.add('is-pressed'); };
+  const up = () => { keys[k] = false; el.classList.remove('is-pressed'); };
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('pointerleave', up);
+});
+document.getElementById('jumpBtn').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (steve.grounded) steve.vy = -9.5;
+});
 requestAnimationFrame(loop);
 </script>
 </body>
