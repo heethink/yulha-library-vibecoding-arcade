@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
 </head>
 <body id="top">
   <!-- HEADER -->
@@ -205,10 +205,13 @@
             <h3>우리가 만든 게임</h3>
             <p>HTML 파일이나 게임 링크를 올려 보세요. 선생님이 검토한 작품은 누구나 플레이하고 공유할 수 있어요.</p>
           </div>
-          <button id="bannerPublishBtn" class="btn btn-mint">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            작품 올리기
-          </button>
+          <div class="banner-actions">
+            <button id="bannerDeleteAllBtn" type="button" class="btn btn-danger btn-sm hidden">전체 삭제</button>
+            <button id="bannerPublishBtn" class="btn btn-mint">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              작품 올리기
+            </button>
+          </div>
         </div>
 
         <div id="studentGamesGrid" class="games-grid student-grid hidden"></div>
@@ -535,10 +538,36 @@
     </div>
   </div>
 
+  <!-- DELETE CONFIRM MODAL -->
+  <div id="deleteModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="deleteHeading">
+    <div class="modal-backdrop" data-close="deleteModal"></div>
+    <div class="modal-dialog form-dialog delete-dialog">
+      <div class="modal-head">
+        <h2 id="deleteHeading">작품 삭제</h2>
+        <button class="btn btn-close" data-close="deleteModal" aria-label="닫기">✕</button>
+      </div>
+      <form id="deleteForm" class="publish-form" novalidate>
+        <input type="hidden" id="deleteMode" value="single" />
+        <input type="hidden" id="deleteTargetId" value="" />
+        <p id="deleteTargetText" class="delete-target-text"></p>
+        <label>삭제 암호 입력
+          <input type="password" id="deleteModalPin" maxlength="20" placeholder="등록 시 입력한 암호 또는 관리자 암호" autocomplete="off" />
+        </label>
+        <div id="deleteModalError" class="form-error hidden"></div>
+        <div class="form-actions">
+          <div class="form-actions-right">
+            <button type="button" class="btn btn-purple" data-close="deleteModal">취소</button>
+            <button type="submit" id="confirmDeleteBtn" class="btn btn-danger">삭제하기</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/firebase-config.js"></script>
-  <script src="/sample-games.js"></script>
-  <script src="/app.js"></script>
+  <script src="/firebase-config.js?v=4"></script>
+  <script src="/sample-games.js?v=4"></script>
+  <script src="/app.js?v=4"></script>
 </body>
 </html>

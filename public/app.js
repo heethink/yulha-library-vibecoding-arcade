@@ -257,7 +257,14 @@
   }
 
   const FIREBASE_SDK_VER = '11.6.0';
+  const ADMIN_PIN_HASH = '158a323a7ba44870f23d96f1516dd70aa48e9a72db4ebb026b0a89e212a208ab';
   let fbReadyPromise = null;
+
+  async function isAdminPin(pin) {
+    const val = String(pin || '').trim();
+    if (!val) return false;
+    return (await sha256Hex(val)) === ADMIN_PIN_HASH;
+  }
 
   async function sha256Hex(text) {
     const val = String(text || '');
@@ -397,7 +404,8 @@
     const existing = state.games.find((g) => g.id === editId);
     if (!existing || existing.isSample) throw new Error('수정할 수 없는 작품입니다.');
     const rawPin = String(payload.pin || '').trim();
-    if (existing.hasPin) {
+    const adminOk = await isAdminPin(rawPin);
+    if (existing.hasPin && !adminOk) {
       if (!rawPin) throw new Error('등록 시 설정한 비밀번호(PIN)를 입력해 주세요.');
       const inputHash = await sha256Hex(rawPin);
       if (inputHash !== existing.pinHash) throw new Error('비밀번호(PIN)가 일치하지 않습니다.');
@@ -413,13 +421,23 @@
     const { db, fs } = await getFbClient();
     const existing = state.games.find((g) => g.id === editId);
     if (!existing || existing.isSample) throw new Error('삭제할 수 없는 작품입니다.');
-    if (existing.hasPin) {
-      const rawPin = String(pin || '').trim();
-      if (!rawPin) throw new Error('등록 시 설정한 비밀번호(PIN)를 입력해 주세요.');
+    const rawPin = String(pin || '').trim();
+    const adminOk = await isAdminPin(rawPin);
+    if (existing.hasPin && !adminOk) {
+      if (!rawPin) throw new Error('등록 시 설정한 암호 또는 관리자 암호를 입력해 주세요.');
       const inputHash = await sha256Hex(rawPin);
-      if (inputHash !== existing.pinHash) throw new Error('비밀번호(PIN)가 일치하지 않습니다.');
+      if (inputHash !== existing.pinHash) throw new Error('삭제 암호가 일치하지 않습니다.');
     }
     await fs.deleteDoc(fs.doc(db, 'games', editId));
+  }
+
+  async function fbDeleteAllGames(pin) {
+    const adminOk = await isAdminPin(pin);
+    if (!adminOk) throw new Error('전체 삭제 암호(2026)가 일치하지 않습니다.');
+    const { db, fs } = await getFbClient();
+    const studentItems = state.games.filter((g) => !g.isSample);
+    await Promise.all(studentItems.map((g) => fs.deleteDoc(fs.doc(db, 'games', g.id))));
+    return studentItems.length;
   }
 
   async function fbIncrementStat(game, field) {
@@ -563,6 +581,11 @@
       .filter((g) => g.isSample)
       .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
 
+    const deleteAllBtn = $('#bannerDeleteAllBtn');
+    if (deleteAllBtn) {
+      deleteAllBtn.classList.toggle('hidden', studentItems.length === 0);
+    }
+
     if (studentItems.length === 0) {
       studentGrid.innerHTML = '';
       studentGrid.classList.add('hidden');
@@ -588,6 +611,7 @@
               </div>
               <div class="card-actions">
                 <button class="btn btn-purple btn-sm" data-edit="${escapeHtml(g.id)}">수정</button>
+                <button class="btn btn-danger btn-sm" data-delete="${escapeHtml(g.id)}">삭제</button>
                 <button class="btn btn-purple btn-sm btn-play-full" data-play="${escapeHtml(g.id)}">▷ 플레이하기 →</button>
               </div>
             </div>
@@ -760,6 +784,32 @@
     }
   }
 
+  function openDeleteModal(mode, game = null) {
+    $('#deleteForm').reset();
+    $('#deleteModalError').classList.add('hidden');
+    $('#deleteMode').value = mode;
+    if (mode === 'all') {
+      const count = state.games.filter((g) => !g.isSample).length;
+      $('#deleteHeading').textContent = '모든 학생 작품 삭제';
+      $('#deleteTargetId').value = '';
+      $('#deleteTargetText').textContent = `올라온 학생 작품 ${count}개를 모두 삭제합니다. 관리자 암호를 입력해 주세요.`;
+      $('#deleteModalPin').placeholder = '관리자 암호 입력';
+      $('#confirmDeleteBtn').textContent = '모든 파일 삭제';
+    } else if (game) {
+      $('#deleteHeading').textContent = '작품 삭제';
+      $('#deleteTargetId').value = game.id;
+      $('#deleteTargetText').textContent = game.hasPin
+        ? `"${game.title}" 작품을 삭제하려면 등록 암호 또는 관리자 암호를 입력하세요.`
+        : `"${game.title}" 작품을 삭제할까요? (등록 암호가 없어 바로 삭제하거나 관리자 암호로 삭제할 수 있습니다)`;
+      $('#deleteModalPin').placeholder = game.hasPin ? '등록 암호 또는 관리자 암호' : '바로 삭제하거나 관리자 암호 입력';
+      $('#confirmDeleteBtn').textContent = '삭제하기';
+    }
+    openModal('deleteModal');
+    setTimeout(() => {
+      try { $('#deleteModalPin').focus(); } catch {}
+    }, 60);
+  }
+
   function openPublishModal(editGame = null) {
     const form = $('#publishForm');
     form.reset();
@@ -859,6 +909,12 @@
         if (game) openPublishModal(game);
         return;
       }
+      const delBtn = e.target.closest('[data-delete]');
+      if (delBtn) {
+        const game = state.games.find((g) => g.id === delBtn.dataset.delete);
+        if (game) openDeleteModal('single', game);
+        return;
+      }
       const playBtn = e.target.closest('[data-play]');
       if (playBtn) {
         openPlayer(playBtn.dataset.play);
@@ -876,6 +932,75 @@
     });
 
     $('#bannerPublishBtn').addEventListener('click', () => openPublishModal(null));
+    $('#bannerDeleteAllBtn').addEventListener('click', () => {
+      const studentCount = state.games.filter((g) => !g.isSample).length;
+      if (studentCount === 0) {
+        showToast('삭제할 학생 작품이 없습니다.');
+        return;
+      }
+      openDeleteModal('all', null);
+    });
+
+    $('#deleteForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = $('#deleteModalError');
+      errBox.classList.add('hidden');
+      const mode = $('#deleteMode').value;
+      const targetId = $('#deleteTargetId').value.trim();
+      const pin = $('#deleteModalPin').value.trim();
+
+      try {
+        if (mode === 'all') {
+          if (state.serverMode) {
+            await apiRequest('/api/games', {
+              method: 'DELETE',
+              body: JSON.stringify({ pin })
+            });
+            await fetchGames(true);
+          } else if (state.firebaseMode) {
+            await fbDeleteAllGames(pin);
+            await fetchGames(true);
+          } else {
+            if (!(await isAdminPin(pin))) {
+              throw new Error('전체 삭제 암호가 일치하지 않습니다.');
+            }
+            state.games = state.games.filter((g) => g.isSample);
+            saveLocalGames(state.games);
+            renderShowcase();
+          }
+          closeModal('deleteModal');
+          showToast('모든 학생 작품이 삭제되었습니다.');
+          return;
+        }
+
+        if (!targetId) return;
+        const game = state.games.find((g) => g.id === targetId);
+        if (!game) return;
+
+        if (state.serverMode) {
+          await apiRequest(`/api/games/${encodeURIComponent(targetId)}`, {
+            method: 'DELETE',
+            body: JSON.stringify({ pin })
+          });
+          await fetchGames(true);
+        } else if (state.firebaseMode) {
+          await fbDeleteGame(targetId, pin);
+          await fetchGames(true);
+        } else {
+          if (game.hasPin && !(await isAdminPin(pin)) && (await sha256Hex(pin)) !== game.pinHash) {
+            throw new Error('삭제 암호가 일치하지 않습니다.');
+          }
+          state.games = state.games.filter((g) => g.id !== targetId);
+          saveLocalGames(state.games);
+          renderShowcase();
+        }
+        closeModal('deleteModal');
+        showToast('작품이 삭제되었습니다.');
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      }
+    });
 
     $('#reloadGameBtn').addEventListener('click', () => {
       const game = state.games.find((g) => g.id === state.currentGameId);

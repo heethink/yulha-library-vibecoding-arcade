@@ -848,13 +848,32 @@ body {
 
 .card-actions {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   margin-top: auto;
   padding-top: 4px;
+  flex-wrap: wrap;
 }
 
 .card-actions .btn-play-full {
   flex: 1;
+  min-width: 112px;
+}
+
+.banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.delete-dialog {
+  max-width: 420px;
+}
+
+.delete-target-text {
+  font-size: 14px;
+  color: var(--soft);
+  line-height: 1.5;
 }
 
 .empty-box {
