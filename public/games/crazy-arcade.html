@@ -97,21 +97,23 @@
     </div>
     <button type="button" class="bomb-btn" id="bombBtn">💦 물풍선</button>
   </div>
+<script src="/games/game-audio.js?v=1"></script>
 <script>
+VibeAudio.init({ bgmUrl: '/assets/audio/bgm-crazy-arcade.mp3', volume: 0.26 });
+const loadImg = s => { const i = new Image(); i.src = s; return i; };
+const bgImg = loadImg('/assets/games/ca-bg.jpg');
+const heroImg = loadImg('/assets/games/ca-hero.png');
+const enemyImg = loadImg('/assets/games/ca-enemy.png');
 const c = document.getElementById('c'), ctx = c.getContext('2d');
 const ov = document.getElementById('ov'), btn = document.getElementById('btn'), banner = document.getElementById('banner');
 const stEl = document.getElementById('st'), pwrEl = document.getElementById('pwr'), leftEl = document.getElementById('left'), scEl = document.getElementById('sc'), resEl = document.getElementById('res');
 const COLS = 13, ROWS = 11, T = 36;
-let ac = null;
 function popSfx(f=480, d=0.1) {
-  try {
-    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'sine'; o.frequency.value = f;
-    g.gain.setValueAtTime(0.08, ac.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d);
-    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
-  } catch {}
+  if (f >= 800) VibeAudio.sfx('win');
+  else if (f >= 700) VibeAudio.sfx('coin');
+  else if (f >= 600) VibeAudio.sfx('catch');
+  else if (f <= 250) VibeAudio.sfx('splash');
+  else VibeAudio.sfx('pop');
 }
 
 let bTimer = null;
@@ -182,8 +184,16 @@ function explode(b) {
     }
   });
 }
-function drawHero(x, y, col, isBoss=false) {
+function drawHero(x, y, col, isBoss=false, isPlayer=false) {
   const cx = x*T + T/2, cy = y*T + T/2;
+  const sp = isPlayer ? heroImg : enemyImg;
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(cx, cy + 13, 12, 4.5, 0, 0, Math.PI*2); ctx.fill();
+  if (sp.complete && sp.naturalWidth > 0) {
+    const h = isBoss ? 40 : 34, w = h * (sp.naturalWidth / sp.naturalHeight);
+    ctx.drawImage(sp, cx - w / 2, cy - h / 2 - 2, w, h);
+    if (isBoss) { ctx.fillStyle = '#fde047'; ctx.fillRect(cx - 8, cy - 22, 16, 4); }
+    return;
+  }
   ctx.fillStyle = col;
   ctx.beginPath(); ctx.arc(cx, cy + 2, isBoss ? 14 : 11, 0, Math.PI*2); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.fillRect(cx - 6, cy - 1, 4, 4); ctx.fillRect(cx + 2, cy - 1, 4, 4);
@@ -267,12 +277,18 @@ function loop(now) {
     }
   }
 
+  if (bgImg.complete && bgImg.naturalWidth > 0) {
+    ctx.drawImage(bgImg, 0, 0, COLS * T, ROWS * T);
+  }
   for (let y = 0; y < ROWS; y++) {
     for (let x = 0; x < COLS; x++) {
-      ctx.fillStyle = (x + y) % 2 === 0 ? '#334155' : '#293548';
-      ctx.fillRect(x*T, y*T, T, T);
+      if (!(bgImg.complete && bgImg.naturalWidth > 0)) {
+        ctx.fillStyle = (x + y) % 2 === 0 ? '#334155' : '#293548';
+        ctx.fillRect(x*T, y*T, T, T);
+      }
       if (map[y][x] === 2) {
-        ctx.fillStyle = '#64748b'; ctx.fillRect(x*T+2, y*T+2, T-4, T-4);
+        ctx.fillStyle = '#475569'; ctx.fillRect(x*T+2, y*T+2, T-4, T-4);
+        ctx.strokeStyle = '#94a3b8'; ctx.strokeRect(x*T+2, y*T+2, T-4, T-4);
       } else if (map[y][x] === 1) {
         ctx.fillStyle = '#d97706'; ctx.fillRect(x*T+3, y*T+3, T-6, T-6);
         ctx.strokeStyle = '#fbbf24'; ctx.strokeRect(x*T+5, y*T+5, T-10, T-10);
@@ -291,15 +307,13 @@ function loop(now) {
   splashes.forEach(s => { ctx.fillStyle = 'rgba(56, 189, 248, 0.78)'; ctx.fillRect(s.gx*T+2, s.gy*T+2, T-4, T-4); });
   enemies.forEach(en => {
     if (en.hp <= 0) return;
-    drawHero(en.gx, en.gy, en.color, en.boss);
+    drawHero(en.gx, en.gy, en.color, en.boss, false);
     if (en.trapped > 0) {
       ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(en.gx*T+T/2, en.gy*T+T/2, 16, 0, Math.PI*2); ctx.stroke();
     }
   });
-  drawHero(player.gx, player.gy, '#38bdf8', false);
-  // Dao-style cap on player
-  ctx.fillStyle = '#b5fa78'; ctx.fillRect(player.gx*T+7, player.gy*T+5, 22, 6);
+  drawHero(player.gx, player.gy, '#38bdf8', false, true);
   if (player.trapped > 0) {
     ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(player.gx*T+T/2, player.gy*T+T/2, 16, 0, Math.PI*2); ctx.stroke();

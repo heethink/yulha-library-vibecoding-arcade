@@ -97,7 +97,17 @@
       <button type="button" class="drive-btn accel" data-key="ArrowUp">▲ 가속</button>
     </div>
   </div>
+<script src="/games/game-audio.js?v=1"></script>
 <script>
+VibeAudio.init({ bgmUrl: '/assets/audio/bgm-kartrider.mp3', volume: 0.25 });
+const loadImg = s => { const i = new Image(); i.src = s; return i; };
+const kartBgs = [
+  loadImg('/assets/games/kart-bg.jpg'),
+  loadImg('/assets/games/kart-bg-desert.jpg'),
+  loadImg('/assets/games/kart-bg-star.jpg')
+];
+const playerKartImg = loadImg('/assets/games/kart-player.png');
+const rivalKartImg = loadImg('/assets/games/kart-rival.png');
 const c = document.getElementById('c'), ctx = c.getContext('2d');
 const ov = document.getElementById('ov'), btn = document.getElementById('btn'), banner = document.getElementById('banner');
 const cupEl = document.getElementById('cup'), lapEl = document.getElementById('lap'), nitroEl = document.getElementById('nitro'), tmEl = document.getElementById('tm'), resEl = document.getElementById('res');
@@ -125,12 +135,20 @@ function onTrack(x, y) {
 }
 function drawKart(x, y, a, bodyCol, helmetCol) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-  if (boostTimer > 0 && bodyCol === '#b5fa78') {
-    ctx.fillStyle = '#38bdf8'; ctx.fillRect(-26, -5, 14, 10);
+  const isPlayer = bodyCol === '#b5fa78';
+  if (boostTimer > 0 && isPlayer) {
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(-30, -6, 16, 12);
+    ctx.fillStyle = '#fef08a'; ctx.fillRect(-24, -3, 10, 6);
+  }
+  const sp = isPlayer ? playerKartImg : rivalKartImg;
+  if (sp.complete && sp.naturalWidth > 0) {
+    const w = 44, h = w * (sp.naturalHeight / sp.naturalWidth);
+    ctx.drawImage(sp, -w / 2, -h / 2, w, h);
+    ctx.restore();
+    return;
   }
   ctx.fillStyle = bodyCol; ctx.fillRect(-15, -10, 30, 20);
   ctx.fillStyle = '#0f172a'; ctx.fillRect(-10, -13, 7, 4); ctx.fillRect(5, -13, 7, 4); ctx.fillRect(-10, 9, 7, 4); ctx.fillRect(5, 9, 7, 4);
-  // Driver head & visor!
   ctx.fillStyle = helmetCol; ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI*2); ctx.fill();
   ctx.fillStyle = '#0f172a'; ctx.fillRect(2, -4, 4, 8);
   ctx.restore();
@@ -162,9 +180,11 @@ function loop(now) {
     car.cp = false; car.lap++;
     if (car.lap > cup.laps) {
       if (stage + 1 < cups.length) {
+        VibeAudio.sfx('levelUp');
         loadCup(stage + 1);
       } else {
         run = false;
+        VibeAudio.sfx('win');
         resEl.style.display = 'block';
         resEl.textContent = `🏆 그랑프리 전 컵 우승 완료! 총 기록: ${elapsed.toFixed(1)}초`;
         btn.textContent = '다시 우승 도전!';
@@ -172,6 +192,7 @@ function loop(now) {
         return;
       }
     } else {
+      VibeAudio.sfx('coin');
       lapEl.textContent = `${car.lap} / ${cup.laps}`;
     }
   }
@@ -179,16 +200,20 @@ function loop(now) {
   rival.t -= rival.sp * dt;
   const rx = 280 + Math.cos(rival.t) * 168, ry = 205 + Math.sin(rival.t) * 112;
 
-  ctx.fillStyle = cup.grass; ctx.fillRect(0, 0, 560, 410);
-  ctx.strokeStyle = cup.road; ctx.lineWidth = 88;
-  ctx.beginPath(); ctx.ellipse(280, 205, 172, 115, 0, 0, Math.PI*2); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.setLineDash([12, 12]);
-  ctx.beginPath(); ctx.ellipse(280, 205, 172, 115, 0, 0, Math.PI*2); ctx.stroke();
-  ctx.setLineDash([]);
-
-  for (let i = 0; i < 6; i++) {
-    ctx.fillStyle = i % 2 === 0 ? '#fff' : '#0f172a';
-    ctx.fillRect(276, 280 + i * 14, 12, 14);
+  const bg = kartBgs[stage];
+  if (bg && bg.complete && bg.naturalWidth > 0) {
+    ctx.drawImage(bg, 0, 0, 560, 410);
+  } else {
+    ctx.fillStyle = cup.grass; ctx.fillRect(0, 0, 560, 410);
+    ctx.strokeStyle = cup.road; ctx.lineWidth = 88;
+    ctx.beginPath(); ctx.ellipse(280, 205, 172, 115, 0, 0, Math.PI*2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.setLineDash([12, 12]);
+    ctx.beginPath(); ctx.ellipse(280, 205, 172, 115, 0, 0, Math.PI*2); ctx.stroke();
+    ctx.setLineDash([]);
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#fff' : '#0f172a';
+      ctx.fillRect(276, 280 + i * 14, 12, 14);
+    }
   }
   drawKart(rx, ry, rival.t - Math.PI/2, '#f43f5e', '#fde68a');
   drawKart(car.x, car.y, car.a, '#b5fa78', '#ad97ff');
@@ -198,7 +223,7 @@ function loop(now) {
 window.addEventListener('keydown', e => {
   if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
   keys[e.key] = true;
-  if (e.key === ' ' && run && car.nitro >= 40) { car.nitro -= 40; boostTimer = 60; }
+  if (e.key === ' ' && run && car.nitro >= 40) { car.nitro -= 40; boostTimer = 60; VibeAudio.sfx('boost'); }
 });
 window.addEventListener('keyup', e => { keys[e.key] = false; });
 const touchHoldBtns = Array.from(document.querySelectorAll('.drive-btn[data-key]'));
@@ -234,7 +259,7 @@ touchHoldBtns.forEach(el => {
 });
 document.getElementById('boostBtn').addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (run && car.nitro >= 40) { car.nitro -= 40; boostTimer = 60; }
+  if (run && car.nitro >= 40) { car.nitro -= 40; boostTimer = 60; VibeAudio.sfx('boost'); }
 });
 btn.addEventListener('click', () => { loadCup(0); ov.classList.add('hidden'); run = true; startTs = Date.now(); lastTs = 0; requestAnimationFrame(loop); });
 </script>

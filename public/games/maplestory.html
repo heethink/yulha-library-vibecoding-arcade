@@ -85,20 +85,25 @@
       <button type="button" class="pad-btn atk" id="atkBtn">⚔️ 공격</button>
     </div>
   </div>
+<script src="/games/game-audio.js?v=1"></script>
 <script>
+VibeAudio.init({ bgmUrl: '/assets/audio/bgm-maplestory.mp3', volume: 0.25 });
+const loadImg = s => { const i = new Image(); i.src = s; return i; };
+const mapleBgs = [
+  loadImg('/assets/games/maple-bg.jpg'),
+  loadImg('/assets/games/maple-bg-2.jpg'),
+  loadImg('/assets/games/maple-bg-3.jpg')
+];
+const heroImg = loadImg('/assets/games/maple-hero.png');
+const bossImg = loadImg('/assets/games/maple-boss.png');
 const c = document.getElementById('c'), ctx = c.getContext('2d');
 const ov = document.getElementById('ov'), btn = document.getElementById('btn'), banner = document.getElementById('banner');
 const areaEl = document.getElementById('area'), lvEl = document.getElementById('lv'), goalEl = document.getElementById('goal'), mesoEl = document.getElementById('meso'), resEl = document.getElementById('res');
-let ac = null;
 function sfx(f, d) {
-  try {
-    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'triangle'; o.frequency.value = f;
-    g.gain.setValueAtTime(0.08, ac.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d);
-    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
-  } catch {}
+  if (f >= 1000) VibeAudio.sfx('levelUp');
+  else if (f >= 750) VibeAudio.sfx('coin');
+  else if (f >= 480) VibeAudio.sfx('slash');
+  else VibeAudio.sfx('jump');
 }
 
 let stage = 1, kills = 0, needKills = 4, lv = 1, exp = 0, meso = 0, run = false, keys = {}, lastTs = 0, frame = 0;
@@ -190,13 +195,19 @@ function loop(now) {
     }
   });
 
-  // Sky background by stage
-  const grad = ctx.createLinearGradient(0, 0, 0, 400);
-  grad.addColorStop(0, stage === 3 ? '#1e1b4b' : (stage === 2 ? '#fdba74' : '#7dd3fc'));
-  grad.addColorStop(0.78, stage === 3 ? '#312e81' : '#e0f2fe');
-  grad.addColorStop(0.78, '#22c55e');
-  grad.addColorStop(1, '#15803d');
-  ctx.fillStyle = grad; ctx.fillRect(0, 0, 560, 400);
+  const bg = mapleBgs[stage - 1];
+  if (bg && bg.complete && bg.naturalWidth > 0) {
+    ctx.drawImage(bg, 0, 0, 560, 400);
+    ctx.fillStyle = 'rgba(21, 128, 61, 0.85)'; ctx.fillRect(0, 312, 560, 88);
+    ctx.fillStyle = '#4ade80'; ctx.fillRect(0, 312, 560, 7);
+  } else {
+    const grad = ctx.createLinearGradient(0, 0, 0, 400);
+    grad.addColorStop(0, stage === 3 ? '#1e1b4b' : (stage === 2 ? '#fdba74' : '#7dd3fc'));
+    grad.addColorStop(0.78, stage === 3 ? '#312e81' : '#e0f2fe');
+    grad.addColorStop(0.78, '#22c55e');
+    grad.addColorStop(1, '#15803d');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 560, 400);
+  }
 
   plats.slice(1).forEach(pl => {
     ctx.fillStyle = '#92400e'; ctx.fillRect(pl.x, pl.y + 6, pl.w, 10);
@@ -205,28 +216,45 @@ function loop(now) {
 
   mobs.forEach(m => {
     if (m.kind === 'boss') {
-      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(m.x, m.y - 6, 32, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#fef3c7'; ctx.fillRect(m.x - 20, m.y - 6, 40, 32);
-      ctx.fillStyle = '#0f172a'; ctx.fillRect(m.x - 10, m.y + 4, 5, 6); ctx.fillRect(m.x + 5, m.y + 4, 5, 6);
-      ctx.fillStyle = '#334155'; ctx.fillRect(m.x - 28, m.y - 46, 56, 6);
-      ctx.fillStyle = '#ef4444'; ctx.fillRect(m.x - 28, m.y - 46, 56 * (m.hp/m.maxHp), 6);
+      if (bossImg.complete && bossImg.naturalWidth > 0) {
+        const bh = 74, bw = bh * (bossImg.naturalWidth / bossImg.naturalHeight);
+        ctx.drawImage(bossImg, m.x - bw / 2, m.y - bh + 28, bw, bh);
+      } else {
+        ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(m.x, m.y - 6, 32, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#fef3c7'; ctx.fillRect(m.x - 20, m.y - 6, 40, 32);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(m.x - 10, m.y + 4, 5, 6); ctx.fillRect(m.x + 5, m.y + 4, 5, 6);
+      }
+      ctx.fillStyle = '#334155'; ctx.fillRect(m.x - 28, m.y - 52, 56, 6);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(m.x - 28, m.y - 52, 56 * (m.hp/m.maxHp), 6);
     } else if (m.kind === 'mush') {
-      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(m.x, m.y - 2, 15, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#fef3c7'; ctx.fillRect(m.x - 10, m.y - 2, 20, 15);
-      ctx.fillStyle = '#0f172a'; ctx.fillRect(m.x - 5, m.y + 2, 3, 4); ctx.fillRect(m.x + 2, m.y + 2, 3, 4);
+      if (bossImg.complete && bossImg.naturalWidth > 0) {
+        const mh = 38, mw = mh * (bossImg.naturalWidth / bossImg.naturalHeight);
+        ctx.drawImage(bossImg, m.x - mw / 2, m.y - mh + 14, mw, mh);
+      } else {
+        ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(m.x, m.y - 2, 15, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#fef3c7'; ctx.fillRect(m.x - 10, m.y - 2, 20, 15);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(m.x - 5, m.y + 2, 3, 4); ctx.fillRect(m.x + 2, m.y + 2, 3, 4);
+      }
     } else {
       ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.arc(m.x, m.y, 13, Math.PI, 0); ctx.lineTo(m.x + 13, m.y + 12); ctx.lineTo(m.x - 13, m.y + 12); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#0f172a'; ctx.fillRect(m.x - 5, m.y + 1, 3, 4); ctx.fillRect(m.x + 2, m.y + 1, 3, 4);
     }
   });
 
-  // Hero character with headband, cape, sword!
+  // Hero character sprite
   const bob = Math.abs(Math.sin(hero.walk)) * 2;
-  ctx.fillStyle = '#b91c1c'; ctx.fillRect(hero.x - hero.dir*12, hero.y - 4 - bob, 10, 18); // cape
-  ctx.fillStyle = '#3b82f6'; ctx.fillRect(hero.x - 9, hero.y - 3 - bob, 18, 20); // armor
-  ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(hero.x, hero.y - 12 - bob, 11, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#ef4444'; ctx.fillRect(hero.x - 11, hero.y - 20 - bob, 22, 5); // bandana
-  ctx.fillStyle = '#0f172a'; ctx.fillRect(hero.x + hero.dir*3 - 2, hero.y - 13 - bob, 3, 4);
+  if (heroImg.complete && heroImg.naturalWidth > 0) {
+    const hh = 50, hw = hh * (heroImg.naturalWidth / heroImg.naturalHeight);
+    ctx.save(); ctx.translate(hero.x, hero.y - bob); ctx.scale(hero.dir, 1);
+    ctx.drawImage(heroImg, -hw / 2, -hh + 19, hw, hh);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = '#b91c1c'; ctx.fillRect(hero.x - hero.dir*12, hero.y - 4 - bob, 10, 18);
+    ctx.fillStyle = '#3b82f6'; ctx.fillRect(hero.x - 9, hero.y - 3 - bob, 18, 20);
+    ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(hero.x, hero.y - 12 - bob, 11, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(hero.x - 11, hero.y - 20 - bob, 22, 5);
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(hero.x + hero.dir*3 - 2, hero.y - 13 - bob, 3, 4);
+  }
   if (hero.atk > 0) {
     ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(hero.x + hero.dir * 26, hero.y, 26, hero.dir > 0 ? -1.1 : 2, hero.dir > 0 ? 1.1 : 4.3); ctx.stroke();

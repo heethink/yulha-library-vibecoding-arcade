@@ -74,7 +74,13 @@
     </div>
     <button type="button" class="pad-btn jump" id="jumpBtn">▲ 점프</button>
   </div>
+<script src="/games/game-audio.js?v=1"></script>
 <script>
+VibeAudio.init({ bgmUrl: '/assets/audio/bgm-minecraft.mp3', volume: 0.24 });
+const loadImg = s => { const i = new Image(); i.src = s; return i; };
+const mcBgDay = loadImg('/assets/games/mc-bg.jpg');
+const mcBgNight = loadImg('/assets/games/mc-bg-night.jpg');
+const steveImg = loadImg('/assets/games/mc-steve.png');
 const c = document.getElementById('c'), ctx = c.getContext('2d');
 const qEl = document.getElementById('quest'), banner = document.getElementById('banner');
 const COLS = 18, ROWS = 13, T = 30;
@@ -122,8 +128,13 @@ function loop(now) {
     steve.y = gy * T - 18; steve.vy = 0; steve.grounded = true;
   }
 
-  ctx.fillStyle = stage >= 3 ? '#1e1b4b' : '#7dd3fc';
-  ctx.fillRect(0, 0, 540, 390);
+  const bg = stage >= 3 ? mcBgNight : mcBgDay;
+  if (bg.complete && bg.naturalWidth > 0) {
+    ctx.drawImage(bg, 0, 0, 540, 390);
+  } else {
+    ctx.fillStyle = stage >= 3 ? '#1e1b4b' : '#7dd3fc';
+    ctx.fillRect(0, 0, 540, 390);
+  }
   if (stage >= 3) {
     ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(460, 55, 22, 0, Math.PI*2); ctx.fill();
   }
@@ -145,11 +156,18 @@ function loop(now) {
   }
 
   // Steve character
-  ctx.fillStyle = '#1e3a8a'; ctx.fillRect(steve.x - 6, steve.y + 6, 12, 12); // pants
-  ctx.fillStyle = '#06b6d4'; ctx.fillRect(steve.x - 7, steve.y - 6, 14, 13); // shirt
-  ctx.fillStyle = '#d97706'; ctx.fillRect(steve.x - 7, steve.y - 18, 14, 12); // head
-  ctx.fillStyle = '#451a03'; ctx.fillRect(steve.x - 7, steve.y - 20, 14, 4); // hair
-  ctx.fillStyle = '#fff'; ctx.fillRect(steve.x + steve.dir*2 - 2, steve.y - 14, 4, 3);
+  if (steveImg.complete && steveImg.naturalWidth > 0) {
+    const sh = 42, sw = sh * (steveImg.naturalWidth / steveImg.naturalHeight);
+    ctx.save(); ctx.translate(steve.x, steve.y); ctx.scale(steve.dir, 1);
+    ctx.drawImage(steveImg, -sw / 2, -sh + 19, sw, sh);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = '#1e3a8a'; ctx.fillRect(steve.x - 6, steve.y + 6, 12, 12);
+    ctx.fillStyle = '#06b6d4'; ctx.fillRect(steve.x - 7, steve.y - 6, 14, 13);
+    ctx.fillStyle = '#d97706'; ctx.fillRect(steve.x - 7, steve.y - 18, 14, 12);
+    ctx.fillStyle = '#451a03'; ctx.fillRect(steve.x - 7, steve.y - 20, 14, 4);
+    ctx.fillStyle = '#fff'; ctx.fillRect(steve.x + steve.dir*2 - 2, steve.y - 14, 4, 3);
+  }
 
   requestAnimationFrame(loop);
 }
@@ -166,20 +184,22 @@ c.addEventListener('pointerdown', e => {
   const gy = Math.floor(((e.clientY - r.top)/r.height)*ROWS);
   if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return;
   if (tool === 'mine') {
-    if (grid[gy][gx] === 7) diamonds++;
+    if (grid[gy][gx] === 7) { diamonds++; VibeAudio.sfx('coin'); }
+    else VibeAudio.sfx('mine');
     grid[gy][gx] = 0;
   } else {
     const val = Number(tool);
     grid[gy][gx] = val;
     if (val === 8) torches++;
     else built++;
+    VibeAudio.sfx('place');
   }
   updateMission();
 });
 window.addEventListener('keydown', e => {
   if (['ArrowUp','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
   keys[e.key] = true;
-  if ((e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') && steve.grounded) steve.vy = -9.5;
+  if ((e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') && steve.grounded) { steve.vy = -9.5; VibeAudio.sfx('jump'); }
 });
 window.addEventListener('keyup', e => { keys[e.key] = false; });
 const moveGroup = document.querySelector('.ctrl-group');
@@ -211,7 +231,7 @@ moveBtns.forEach(el => {
 });
 document.getElementById('jumpBtn').addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (steve.grounded) steve.vy = -9.5;
+  if (steve.grounded) { steve.vy = -9.5; VibeAudio.sfx('jump'); }
 });
 requestAnimationFrame(loop);
 </script>

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+
+  <defs>
+    <linearGradient id="psky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0284c7"/><stop offset="60%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#e0f2fe"/>
+    </linearGradient>
+    <linearGradient id="pgrass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4ade80"/><stop offset="100%" stop-color="#15803d"/>
+    </linearGradient>
+    <radialGradient id="pring" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#dcfce7"/><stop offset="85%" stop-color="#bbf7d0"/><stop offset="100%" stop-color="#86efac"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#psky)"/>
+  <g fill="#ffffff" opacity="0.88">
+    <path d="M60 72 C60 56 84 48 98 56 C110 38 144 40 152 60 C168 62 174 76 164 86 L64 86 Z"/>
+    <path d="M440 58 C440 44 460 36 474 44 C486 28 518 30 526 48 C540 50 546 64 536 72 L444 72 Z"/>
+  </g>
+  <path d="M0 175 L95 118 L195 162 L320 98 L445 158 L545 112 L640 175 L640 200 L0 200 Z" fill="#64748b" opacity="0.45"/>
+  <rect y="180" width="640" height="180" fill="url(#pgrass)"/>
+  <rect y="176" width="640" height="14" fill="#166534" opacity="0.7"/>
+  <ellipse cx="165" cy="292" rx="135" ry="44" fill="url(#pring)" stroke="#ffffff" stroke-width="5" opacity="0.9"/>
+  <ellipse cx="475" cy="242" rx="125" ry="38" fill="url(#pring)" stroke="#ffffff" stroke-width="5" opacity="0.9"/>
+
+</svg>

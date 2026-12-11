@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+
+  <defs>
+    <radialGradient id="pkFur" cx="0.4" cy="0.35" r="0.65"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#eab308"/></radialGradient>
+  </defs>
+  <g stroke="#422006" stroke-width="3.2" stroke-linejoin="round">
+    <polygon points="84,88 112,60 100,56 118,32 92,48 100,53 76,78" fill="#fde047"/>
+    <polygon points="44,44 28,14 54,32" fill="url(#pkFur)"/>
+    <polygon points="34,25 28,14 40,21" fill="#1e293b" stroke="none"/>
+    <polygon points="84,44 100,14 74,32" fill="url(#pkFur)"/>
+    <polygon points="94,25 100,14 88,21" fill="#1e293b" stroke="none"/>
+    <ellipse cx="64" cy="89" rx="26" ry="24" fill="url(#pkFur)"/>
+    <circle cx="64" cy="54" r="28" fill="url(#pkFur)"/>
+    <circle cx="43" cy="60" r="6" fill="#fb7185" stroke-width="2"/>
+    <circle cx="85" cy="60" r="6" fill="#fb7185" stroke-width="2"/>
+    <circle cx="52" cy="50" r="5" fill="#0f172a" stroke="none"/>
+    <circle cx="76" cy="50" r="5" fill="#0f172a" stroke="none"/>
+    <circle cx="53.5" cy="48.5" r="2" fill="#ffffff" stroke="none"/>
+    <circle cx="77.5" cy="48.5" r="2" fill="#ffffff" stroke="none"/>
+    <path d="M56 62 Q64 69 72 62" fill="none" stroke="#422006" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+</svg>

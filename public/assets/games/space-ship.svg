@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+
+  <defs>
+    <linearGradient id="spBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c4b5fd"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient>
+    <linearGradient id="spCore" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#d9f99d"/><stop offset="100%" stop-color="#84cc16"/></linearGradient>
+  </defs>
+  <g stroke="#1e1b4b" stroke-width="3.2" stroke-linejoin="round">
+    <polygon points="64,12 108,104 64,86 20,104" fill="url(#spBody)"/>
+    <polygon points="64,22 84,90 64,78 44,90" fill="url(#spCore)"/>
+    <ellipse cx="64" cy="52" rx="10" ry="18" fill="#38bdf8"/>
+    <polygon points="54,94 64,116 74,94" fill="#fbbf24" stroke="none"/>
+  </g>
+
+</svg>

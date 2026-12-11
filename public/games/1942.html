@@ -19,6 +19,7 @@
   .overlay{position:absolute;inset:0;background:rgba(2,6,23,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:22px}
   .btn{padding:11px 26px;border:none;border-radius:999px;background:linear-gradient(135deg,#0ea5e9,#ef4444);color:#fff;font-weight:900;font-size:15px;cursor:pointer;touch-action:manipulation}
 </style>
+<script src="/games/game-audio.js?v=1"></script>
 </head>
 <body>
 <div class="hud">
@@ -55,8 +56,13 @@
   const ov = document.getElementById('ov'), ovDesc = document.getElementById('ovDesc');
   const startBtn = document.getElementById('startBtn'), storyText = document.getElementById('storyText');
 
+  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-1942.mp3', volume: 0.24, mountSelector: '.hud' });
+  const bgImg = new Image(); bgImg.src = '/assets/games/1942-bg.jpg';
+  const aceImg = new Image(); aceImg.src = '/assets/games/ace-plane.svg';
+  const enemyImg = new Image(); enemyImg.src = '/assets/games/enemy-plane.svg';
   let ac;
   function tone(f, d = 0.08, type = 'triangle', v = 0.08) {
+    if (window.VibeAudio) { window.VibeAudio.tone(f, d, type, v); return; }
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       const o = ac.createOscillator(), g = ac.createGain();
@@ -152,7 +158,7 @@
     invul = 75;
     power = 1;
     hpUi.textContent = `❤️ 기체 ${hp}`;
-    tone(150, 0.2, 'sawtooth', 0.12);
+    window.VibeAudio ? window.VibeAudio.sfx('hit') : tone(150, 0.2, 'sawtooth', 0.12);
     if (hp <= 0) {
       run = false;
       ov.style.display = 'flex';
@@ -180,7 +186,7 @@
       } else {
         bullets.push({ x: pl.x, y: pl.y - 20 });
       }
-      tone(680, 0.04, 'square', 0.04);
+      window.VibeAudio ? window.VibeAudio.sfx('shoot') : tone(680, 0.04, 'square', 0.04);
     }
 
     if (mIdx < 2) {
@@ -232,7 +238,7 @@
             kills++;
             score += 100;
             scUi.textContent = `점수 ${score}`;
-            tone(300, 0.1, 'triangle', 0.08);
+            window.VibeAudio ? window.VibeAudio.sfx('boom') : tone(300, 0.1, 'triangle', 0.08);
             if (kills >= missions[mIdx].need) {
               loadMission(mIdx + 1);
               return;
@@ -250,7 +256,7 @@
         if (boss.hp <= 0) {
           score += 1000;
           scUi.textContent = `점수 ${score}`;
-          tone(880, 0.22, 'triangle', 0.13);
+          window.VibeAudio ? window.VibeAudio.sfx('win') : tone(880, 0.22, 'triangle', 0.13);
           run = false;
           ov.style.display = 'flex';
           ovDesc.innerHTML = `대성공! 거대 공중 전함을 격파하고 하늘의 평화를 지켰어요! 🎖️<br>최종 점수 <b>${score}점</b>`;
@@ -269,7 +275,7 @@
         power = 2;
         score += 150;
         scUi.textContent = `점수 ${score}`;
-        tone(960, 0.12, 'sine', 0.11);
+        window.VibeAudio ? window.VibeAudio.sfx('coin') : tone(960, 0.12, 'sine', 0.11);
         storyText.textContent = '⭐ 더블 샷 파워업 활성화! 화력이 2배가 되었습니다!';
       }
     }
@@ -290,6 +296,12 @@
     ctx.save();
     ctx.translate(pl.x, pl.y);
     if (invul > 0 && Math.floor(invul / 5) % 2 === 0) ctx.globalAlpha = 0.45;
+    if (aceImg.complete && aceImg.naturalWidth > 0) {
+      ctx.rotate(pl.bank * 0.04);
+      ctx.drawImage(aceImg, -26, -26, 52, 52);
+      ctx.restore();
+      return;
+    }
     const tilt = pl.bank * 3;
     // Wings
     ctx.fillStyle = '#38bdf8';
@@ -312,6 +324,14 @@
     const grad = ctx.createLinearGradient(0, 0, 0, c.height);
     grad.addColorStop(0, ms.bg[0]); grad.addColorStop(1, ms.bg[1]);
     ctx.fillStyle = grad; ctx.fillRect(0, 0, c.width, c.height);
+    if (bgImg.complete && bgImg.naturalWidth > 0) {
+      const sy = (animT * 1.4) % c.height;
+      ctx.save();
+      ctx.globalAlpha = mIdx === 0 ? 0.72 : mIdx === 1 ? 0.42 : 0.3;
+      ctx.drawImage(bgImg, 0, sy, c.width, c.height);
+      ctx.drawImage(bgImg, 0, sy - c.height, c.width, c.height);
+      ctx.restore();
+    }
 
     // Moving islands / clouds
     for (let i = 0; i < 4; i++) {
@@ -336,9 +356,13 @@
 
     // Enemies
     enemies.forEach(e => {
-      ctx.fillStyle = e.hp > 1 ? '#dc2626' : '#f97316';
-      ctx.beginPath(); ctx.moveTo(e.x, e.y + 16); ctx.lineTo(e.x - 16, e.y - 10); ctx.lineTo(e.x + 16, e.y - 10); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(e.x, e.y, 4, 0, Math.PI * 2); ctx.fill();
+      if (enemyImg.complete && enemyImg.naturalWidth > 0) {
+        ctx.drawImage(enemyImg, e.x - 19, e.y - 19, 38, 38);
+      } else {
+        ctx.fillStyle = e.hp > 1 ? '#dc2626' : '#f97316';
+        ctx.beginPath(); ctx.moveTo(e.x, e.y + 16); ctx.lineTo(e.x - 16, e.y - 10); ctx.lineTo(e.x + 16, e.y - 10); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(e.x, e.y, 4, 0, Math.PI * 2); ctx.fill();
+      }
     });
 
     // Boss airship

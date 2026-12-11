@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="330" viewBox="0 0 560 330">
+
+  <defs>
+    <linearGradient id="ssky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#020617"/><stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="beamL" cx="0.18" cy="0.08" r="0.65">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.55"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="beamR" cx="0.82" cy="0.08" r="0.65">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.55"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="560" height="122" fill="url(#ssky)"/>
+  <rect width="560" height="220" fill="url(#beamL)"/>
+  <rect width="560" height="220" fill="url(#beamR)"/>
+  <rect y="74" width="560" height="48" fill="#1e293b"/>
+  <g fill="#facc15" opacity="0.7">
+    <circle cx="40" cy="92" r="3"/><circle cx="72" cy="100" r="3"/><circle cx="104" cy="90" r="3"/><circle cx="136" cy="98" r="3"/>
+    <circle cx="200" cy="92" r="3"/><circle cx="264" cy="98" r="3"/><circle cx="328" cy="90" r="3"/><circle cx="424" cy="98" r="3"/><circle cx="488" cy="92" r="3"/>
+  </g>
+  <g fill="#f43f5e" opacity="0.75">
+    <circle cx="56" cy="102" r="3"/><circle cx="152" cy="90" r="3"/><circle cx="232" cy="102" r="3"/><circle cx="360" cy="96" r="3"/><circle cx="456" cy="102" r="3"/><circle cx="520" cy="94" r="3"/>
+  </g>
+  <g fill="#ffffff">
+    <rect x="86" y="14" width="38" height="14" rx="4"/><rect x="436" y="14" width="38" height="14" rx="4"/>
+  </g>
+
+</svg>

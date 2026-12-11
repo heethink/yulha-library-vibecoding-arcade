@@ -23,6 +23,7 @@
     .overlay h2{font-size:18px!important}
   }
 </style>
+<script src="/games/game-audio.js?v=1"></script>
 </head>
 <body>
 <div class="hud">
@@ -59,8 +60,12 @@
   const ov = document.getElementById('ov'), ovDesc = document.getElementById('ovDesc');
   const startBtn = document.getElementById('startBtn'), storyText = document.getElementById('storyText');
 
+  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-cookie-run.mp3', volume: 0.24, mountSelector: '.hud' });
+  const bgImg = new Image(); bgImg.src = '/assets/games/cookie-bg.svg';
+  const heroImg = new Image(); heroImg.src = '/assets/games/cookie-hero.svg';
   let ac;
   function tone(f, d = 0.08, type = 'sine', v = 0.1) {
+    if (window.VibeAudio) { window.VibeAudio.tone(f, d, type, v); return; }
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       const o = ac.createOscillator(), g = ac.createGain();
@@ -96,7 +101,7 @@
     ck.vy = -10.4;
     ck.jumps++;
     if (ck.jumps === 2) ck.spin = 1;
-    tone(ck.jumps === 1 ? 520 : 680, 0.09, 'sine', 0.1);
+    window.VibeAudio ? window.VibeAudio.sfx(ck.jumps === 1 ? 'jump' : 'doubleJump') : tone(ck.jumps === 1 ? 520 : 680, 0.09, 'sine', 0.1);
   }
 
   window.addEventListener('keydown', e => {
@@ -119,6 +124,28 @@
     ctx.translate(ck.x + 18, cy + ch / 2);
     if (ck.spin > 0 && ck.jumps === 2) ctx.rotate(ck.spin * Math.PI * 2);
     if (invul > 0 && Math.floor(invul / 5) % 2 === 0) ctx.globalAlpha = 0.45;
+
+    if (heroImg.complete && heroImg.naturalWidth > 0) {
+      if (ck.slide) {
+        ctx.rotate(-0.38);
+        ctx.scale(1.06, 0.62);
+        ctx.drawImage(heroImg, -26, -24, 52, 52);
+      } else {
+        const bob = ck.y >= G - 53 ? Math.abs(Math.sin(animT * 0.35)) * 3 : 0;
+        const tilt = ck.y >= G - 53 ? Math.sin(animT * 0.35) * 0.06 : -0.05;
+        ctx.rotate(tilt);
+        ctx.drawImage(heroImg, -26, -28 - bob, 52, 54);
+      }
+      ctx.restore();
+      // Floating Star Pet behind cookie
+      const px = ck.x - 28;
+      const py = ck.y - 8 + Math.sin(animT * 0.12) * 8;
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(px, py, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(px + 2, py - 1, 1.5, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
 
     if (ck.slide) {
       // Sliding cookie pose
@@ -250,9 +277,17 @@
 
   function draw() {
     const s = stages[stIdx];
+    const scrollX = (animT * s.spd * 0.45) % c.width;
     const grad = ctx.createLinearGradient(0, 0, 0, c.height);
     grad.addColorStop(0, s.sky[0]); grad.addColorStop(1, s.sky[1]);
     ctx.fillStyle = grad; ctx.fillRect(0, 0, c.width, c.height);
+    if (bgImg.complete && bgImg.naturalWidth > 0) {
+      ctx.save();
+      ctx.globalAlpha = stIdx === 0 ? 0.78 : stIdx === 1 ? 0.46 : 0.35;
+      ctx.drawImage(bgImg, -scrollX, 0, c.width, c.height);
+      ctx.drawImage(bgImg, c.width - scrollX, 0, c.width, c.height);
+      ctx.restore();
+    }
 
     // Rainbow in stage 3
     if (stIdx === 2) {

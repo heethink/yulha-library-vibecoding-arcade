@@ -22,6 +22,7 @@
     .lanes button{font-size:12.5px}
   }
 </style>
+<script src="/games/game-audio.js?v=1"></script>
 </head>
 <body>
 <div class="hud">
@@ -50,8 +51,12 @@
   const nextBtn = document.getElementById('nextBtn');
   const btns = [...document.querySelectorAll('.lanes button')];
 
+  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-soccer.mp3', volume: 0.24, mountSelector: '.hud' });
+  const bgImg = new Image(); bgImg.src = '/assets/games/soccer-bg.svg';
+  const strikerImg = new Image(); strikerImg.src = '/assets/games/soccer-striker.svg';
   let ac;
   function tone(f, d = 0.1, type = 'triangle', v = 0.1) {
+    if (window.VibeAudio) { window.VibeAudio.tone(f, d, type, v); return; }
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       const o = ac.createOscillator(), g = ac.createGain();
@@ -98,7 +103,7 @@
     ball.flying = true;
     strikerKick = 16;
     banner = '';
-    tone(260, 0.08, 'sine', 0.12);
+    window.VibeAudio ? window.VibeAudio.sfx('kick') : tone(260, 0.08, 'sine', 0.12);
     btns.forEach(b => { b.disabled = true; });
   }
 
@@ -139,6 +144,12 @@
     ctx.save();
     ctx.translate(254, 294);
     const kickOff = strikerKick > 0 ? Math.sin((strikerKick / 16) * Math.PI) * 14 : 0;
+    if (strikerImg.complete && strikerImg.naturalWidth > 0) {
+      ctx.rotate(kickOff * 0.012);
+      ctx.drawImage(strikerImg, -26 + kickOff * 0.35, -62 - kickOff * 0.25, 52, 64);
+      ctx.restore();
+      return;
+    }
     // Legs
     ctx.fillStyle = '#1e293b'; ctx.fillRect(-8, -14, 7, 14);
     ctx.fillRect(2 + kickOff * 0.6, -14 - kickOff * 0.3, 7, 14);
@@ -157,12 +168,12 @@
     if (saved) {
       banner = '🧤 아깝다! 골키퍼 선방!';
       storyText.textContent = '골키퍼가 공을 막아냈습니다! 다음 킥은 빈 곳을 노려보세요.';
-      tone(190, 0.14, 'sawtooth', 0.09);
+      window.VibeAudio ? window.VibeAudio.sfx('hit') : tone(190, 0.14, 'sawtooth', 0.09);
     } else {
       goals++;
       banner = '⚽ GOOOAL!! 환상적인 슛!';
       storyText.textContent = '깔끔하게 골망을 흔들었습니다! 관중들이 열광합니다!';
-      tone(784, 0.18, 'triangle', 0.12);
+      window.VibeAudio ? window.VibeAudio.sfx('win') : tone(784, 0.18, 'triangle', 0.12);
     }
 
     const r = rounds[rIdx];
@@ -216,18 +227,20 @@
     }
 
     // Draw stadium
-    ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, c.width, 72);
+    if (bgImg.complete && bgImg.naturalWidth > 0) {
+      ctx.drawImage(bgImg, 0, 0, c.width, c.height);
+    } else {
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, c.width, 72);
+      ctx.fillStyle = '#16a34a'; ctx.fillRect(0, 72, c.width, c.height - 72);
+      ctx.fillStyle = '#15803d'; ctx.fillRect(0, 145, c.width, 55);
+      ctx.fillRect(0, 250, c.width, 55);
+    }
     // Cheering crowd dots
     for (let i = 0; i < 24; i++) {
       ctx.fillStyle = ['#ef4444', '#fbbf24', '#38bdf8', '#f8fafc'][i % 4];
       const bob = Math.sin(animT * 0.14 + i) * 3;
-      ctx.beginPath(); ctx.arc(16 + i * 23, 46 + bob, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(16 + i * 23, 46 + bob, 5, 0, Math.PI * 2); ctx.fill();
     }
-
-    // Field & stripes
-    ctx.fillStyle = '#16a34a'; ctx.fillRect(0, 72, c.width, c.height - 72);
-    ctx.fillStyle = '#15803d'; ctx.fillRect(0, 145, c.width, 55);
-    ctx.fillRect(0, 250, c.width, 55);
 
     // Goal post & net
     ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(140, 72, 280, 82);

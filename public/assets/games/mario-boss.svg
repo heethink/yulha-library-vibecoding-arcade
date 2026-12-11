@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+
+  <defs>
+    <linearGradient id="kbShell" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ef4444"/><stop offset="100%" stop-color="#991b1b"/></linearGradient>
+    <linearGradient id="kbSkin" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#ca8a04"/></linearGradient>
+  </defs>
+  <g stroke="#1e1b18" stroke-width="3.5" stroke-linejoin="round">
+    <polygon points="34,42 22,22 44,32" fill="#f8fafc"/>
+    <polygon points="94,42 106,22 84,32" fill="#f8fafc"/>
+    <polygon points="64,34 56,16 72,16" fill="#f8fafc"/>
+    <ellipse cx="48" cy="112" rx="13" ry="8" fill="#ca8a04"/>
+    <ellipse cx="80" cy="112" rx="13" ry="8" fill="#ca8a04"/>
+    <ellipse cx="64" cy="74" rx="36" ry="34" fill="url(#kbShell)"/>
+    <ellipse cx="64" cy="82" rx="22" ry="23" fill="#fef08a" stroke-width="2.5"/>
+    <ellipse cx="64" cy="44" rx="24" ry="20" fill="url(#kbSkin)"/>
+    <path d="M46 37 L58 43 L46 47 Z" fill="#ffffff"/>
+    <path d="M82 37 L70 43 L82 47 Z" fill="#ffffff"/>
+    <circle cx="52" cy="43" r="2.2" fill="#dc2626" stroke="none"/>
+    <circle cx="76" cy="43" r="2.2" fill="#dc2626" stroke="none"/>
+    <path d="M51 54 Q64 62 77 54" fill="none" stroke="#1e1b18" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+
+</svg>

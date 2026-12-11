@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+
+  <defs>
+    <radialGradient id="leafG" cx="0.4" cy="0.35" r="0.65"><stop offset="0%" stop-color="#86efac"/><stop offset="100%" stop-color="#16a34a"/></radialGradient>
+  </defs>
+  <g stroke="#14532d" stroke-width="3.2" stroke-linejoin="round">
+    <path d="M64 40 C78 14 102 18 92 38 C82 48 68 44 64 40 Z" fill="#22c55e"/>
+    <ellipse cx="64" cy="76" rx="34" ry="29" fill="url(#leafG)"/>
+    <circle cx="51" cy="70" r="5" fill="#0f172a" stroke="none"/>
+    <circle cx="77" cy="70" r="5" fill="#0f172a" stroke="none"/>
+    <circle cx="52.5" cy="68.5" r="1.8" fill="#ffffff" stroke="none"/>
+    <circle cx="78.5" cy="68.5" r="1.8" fill="#ffffff" stroke="none"/>
+    <path d="M55 83 Q64 90 73 83" fill="none" stroke="#14532d" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+</svg>

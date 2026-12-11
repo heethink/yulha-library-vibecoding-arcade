@@ -15,6 +15,7 @@
   .tag{background:#f97316;color:#fff;font-weight:900;padding:3px 9px;border-radius:999px;white-space:nowrap;font-size:11.5px}
   .btn{margin-top:8px;min-height:44px;padding:11px 24px;border:none;border-radius:999px;background:linear-gradient(135deg,#f97316,#ef4444);color:#fff;font-weight:900;font-size:14px;cursor:pointer;display:none;touch-action:manipulation}
 </style>
+<script src="/games/game-audio.js?v=1"></script>
 </head>
 <body>
 <div class="hud">
@@ -36,8 +37,12 @@
   const roundUi = document.getElementById('roundUi'), scUi = document.getElementById('scUi'), tmUi = document.getElementById('tmUi');
   const storyText = document.getElementById('storyText'), nextBtn = document.getElementById('nextBtn');
 
+  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-basketball.mp3', volume: 0.24, mountSelector: '.hud' });
+  const bgImg = new Image(); bgImg.src = '/assets/games/basketball-bg.svg';
+  const playerImg = new Image(); playerImg.src = '/assets/games/bball-player.svg';
   let ac;
   function tone(f, d = 0.09, type = 'sine', v = 0.1) {
+    if (window.VibeAudio) { window.VibeAudio.tone(f, d, type, v); return; }
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       const o = ac.createOscillator(), g = ac.createGain();
@@ -87,7 +92,7 @@
     ball.vy = Math.max(-15, Math.min(-4, vy));
     ball.fly = true;
     playerJump = 18;
-    tone(320, 0.08, 'triangle', 0.09);
+    window.VibeAudio ? window.VibeAudio.sfx('jump') : tone(320, 0.08, 'triangle', 0.09);
   }
 
   c.addEventListener('pointerdown', e => {
@@ -119,6 +124,11 @@
     const dribble = !ball.fly && !drag ? Math.abs(Math.sin(animT * 0.14)) * 12 : 0;
     ctx.save();
     ctx.translate(70, 326 - jy);
+    if (playerImg.complete && playerImg.naturalWidth > 0) {
+      ctx.drawImage(playerImg, -28, -68, 56, 68);
+      ctx.restore();
+      return;
+    }
     // Sneakers & Legs
     ctx.fillStyle = '#0f172a'; ctx.fillRect(-9, -16, 7, 16); ctx.fillRect(2, -16, 7, 16);
     // Red-white jersey
@@ -176,7 +186,7 @@
         score += pts;
         scUi.textContent = `점수 ${score} / 목표 ${r.goal}`;
         storyText.textContent = combo >= 2 ? `🔥 ${combo}연속 클린 샷! (+${pts}점)` : `🏀 깔끔한 골인! (+${pts}점)`;
-        tone(880, 0.14, 'triangle', 0.12);
+        window.VibeAudio ? window.VibeAudio.sfx('swish') : tone(880, 0.14, 'triangle', 0.12);
         for (let k = 0; k < 10; k++) sparks.push({ x: hoop.x, y: hoop.y, vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.5) * 4, t: 22 });
 
         if (score >= r.goal && !ended) {
@@ -204,13 +214,15 @@
 
   function draw() {
     // Gym backdrop
-    const grad = ctx.createLinearGradient(0, 0, 0, c.height);
-    grad.addColorStop(0, '#1e1b4b'); grad.addColorStop(1, '#312e81');
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, c.width, c.height);
-
-    // Hardwood floor
-    ctx.fillStyle = '#d97706'; ctx.fillRect(0, 324, c.width, 36);
-    ctx.fillStyle = '#b45309'; ctx.fillRect(0, 324, c.width, 4);
+    if (bgImg.complete && bgImg.naturalWidth > 0) {
+      ctx.drawImage(bgImg, 0, 0, c.width, c.height);
+    } else {
+      const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+      grad.addColorStop(0, '#1e1b4b'); grad.addColorStop(1, '#312e81');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#d97706'; ctx.fillRect(0, 324, c.width, 36);
+      ctx.fillStyle = '#b45309'; ctx.fillRect(0, 324, c.width, 4);
+    }
 
     // Backboard & Rim
     ctx.fillStyle = '#f8fafc'; ctx.fillRect(hoop.x + 28, hoop.y - 54, 9, 64);

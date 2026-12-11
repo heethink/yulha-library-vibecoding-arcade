@@ -218,6 +218,7 @@ HTML/CSS/JavaScript 단일 HTML 파일 하나로 동작하는 미니게임을 �
   }
 
   function injectStorageShim(rawHtml) {
+    rawHtml = String(rawHtml || '').replace(/__ASSET_BASE__/g, window.location.origin);
     const shim = `<script>(function(){try{var t=window.localStorage;t.getItem('__test');}catch(e){var mem=function(){var d={};return{getItem:function(k){return k in d?d[k]:null;},setItem:function(k,v){d[k]=String(v);},removeItem:function(k){delete d[k];},clear:function(){d={};}};};try{Object.defineProperty(window,'localStorage',{value:mem(),configurable:true});}catch(_){}try{Object.defineProperty(window,'sessionStorage',{value:mem(),configurable:true});}catch(_){}}window.addEventListener('message',function(e){var d=e&&e.data;if(!d||!d.__vibeKey)return;try{var ev=new KeyboardEvent(d.eventType,{key:d.key,code:d.code,keyCode:d.keyCode,which:d.keyCode,bubbles:true,cancelable:true});try{Object.defineProperty(ev,'keyCode',{get:function(){return d.keyCode;}});Object.defineProperty(ev,'which',{get:function(){return d.keyCode;}});}catch(_){}document.dispatchEvent(ev);window.dispatchEvent(ev);}catch(_){}});})();<\/script>`;
     const headChunk = rawHtml.slice(0, 8192);
     const m = /<head[^>]*>/i.exec(headChunk);

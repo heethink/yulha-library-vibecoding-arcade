@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="360" viewBox="0 0 560 360">
+
+  <defs>
+    <linearGradient id="bsky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e1b4b"/><stop offset="55%" stop-color="#4338ca"/><stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+    <linearGradient id="bcourt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d97706"/><stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+  </defs>
+  <rect width="560" height="270" fill="url(#bsky)"/>
+  <g fill="#0f172a" opacity="0.6">
+    <rect x="18" y="175" width="44" height="95"/><rect x="74" y="140" width="56" height="130"/><rect x="142" y="185" width="42" height="85"/>
+    <rect x="200" y="155" width="60" height="115"/><rect x="278" y="172" width="48" height="98"/><rect x="342" y="138" width="64" height="132"/>
+    <rect x="424" y="166" width="52" height="104"/><rect x="490" y="148" width="54" height="122"/>
+  </g>
+  <rect y="268" width="560" height="92" fill="url(#bcourt)"/>
+  <line x1="0" y1="268" x2="560" y2="268" stroke="#fef3c7" stroke-width="3" opacity="0.65"/>
+
+</svg>

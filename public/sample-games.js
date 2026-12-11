@@ -29,6 +29,7 @@
   p { font-size: 13.5px; color: #b8b6cd; max-width: 330px; line-height: 1.5; }
   button { background: #b5fa78; color: #192310; border: none; padding: 11px 26px; border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
 </style>
+<script src="__ASSET_BASE__/games/game-audio.js?v=1"></script>
 </head>
 <body>
   <div class="hud"><div>SCORE <span id="score" class="mint">0</span></div><div>WAVE <span id="wave" class="lav">1</span></div><div id="lives" class="lav">♥♥♥</div></div>
@@ -43,12 +44,15 @@
     <button type="button" class="fire-btn" id="bf">🚀 발사</button>
   </div>
 <script>
+window.VibeAudio?.init({ bgmUrl: '__ASSET_BASE__/assets/audio/bgm-cosmic-shooter.mp3', volume: 0.24, mountSelector: '.hud' });
+const bgImg = new Image(); bgImg.src = '__ASSET_BASE__/assets/games/cosmic-bg.jpg';
+const shipImg = new Image(); shipImg.src = '__ASSET_BASE__/assets/games/space-ship.svg';
 const c = document.getElementById('c'), ctx = c.getContext('2d'), ov = document.getElementById('ov'), btn = document.getElementById('btn');
 const scoreEl = document.getElementById('score'), waveEl = document.getElementById('wave'), livesEl = document.getElementById('lives'), resEl = document.getElementById('res');
 let run = false, score = 0, lives = 3, wave = 1, frame = 0, keys = {}, ship = { x: 260, y: 370 }, bullets = [], rocks = [], stars = Array.from({length: 40}, () => ({x: Math.random()*520, y: Math.random()*420, s: Math.random()*1.4+0.5}));
 function hud() { scoreEl.textContent = score; waveEl.textContent = wave; livesEl.textContent = '♥'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, 3 - lives)); }
 function reset() { score = 0; lives = 3; wave = 1; frame = 0; ship.x = 260; bullets = []; rocks = []; hud(); }
-function fire() { bullets.push({ x: ship.x, y: ship.y - 18 }); }
+function fire() { bullets.push({ x: ship.x, y: ship.y - 18 }); window.VibeAudio?.sfx('laser'); }
 function loop() {
   if (!run) return; frame++;
   if (keys['ArrowLeft'] || keys['a']) ship.x -= 6; if (keys['ArrowRight'] || keys['d']) ship.x += 6;
@@ -56,20 +60,34 @@ function loop() {
   if (frame % 14 === 0) fire();
   if (frame % Math.max(16, 36 - wave * 3) === 0) rocks.push({ x: 24 + Math.random()*472, y: -20, r: 14 + Math.random()*10, sp: 2.2 + wave * 0.45 + Math.random() });
   ctx.clearRect(0, 0, 520, 420);
+  if (bgImg.complete && bgImg.naturalWidth > 0) {
+    const sy = (frame * 0.8) % 420;
+    ctx.save(); ctx.globalAlpha = 0.82;
+    ctx.drawImage(bgImg, 0, sy, 520, 420);
+    ctx.drawImage(bgImg, 0, sy - 420, 520, 420);
+    ctx.restore();
+  }
   ctx.fillStyle = 'rgba(173,151,255,0.45)'; stars.forEach(st => { st.y += st.s; if (st.y > 420) { st.y = 0; st.x = Math.random()*520; } ctx.fillRect(st.x, st.y, 2, 2); });
-  ctx.fillStyle = '#b5fa78'; ctx.fillRect(ship.x - 4, ship.y - 16, 8, 8); ctx.fillRect(ship.x - 12, ship.y - 8, 24, 8);
-  ctx.fillStyle = '#ad97ff'; ctx.fillRect(ship.x - 18, ship.y, 36, 8);
+  if (shipImg.complete && shipImg.naturalWidth > 0) {
+    ctx.drawImage(shipImg, ship.x - 24, ship.y - 24, 48, 48);
+  } else {
+    ctx.fillStyle = '#b5fa78'; ctx.fillRect(ship.x - 4, ship.y - 16, 8, 8); ctx.fillRect(ship.x - 12, ship.y - 8, 24, 8);
+    ctx.fillStyle = '#ad97ff'; ctx.fillRect(ship.x - 18, ship.y, 36, 8);
+  }
   ctx.fillStyle = '#b5fa78'; for (let i = bullets.length - 1; i >= 0; i--) { bullets[i].y -= 9; ctx.fillRect(bullets[i].x - 2, bullets[i].y - 8, 4, 12); if (bullets[i].y < -20) bullets.splice(i, 1); }
   for (let i = rocks.length - 1; i >= 0; i--) {
-    const rk = rocks[i]; rk.y += rk.sp; ctx.fillStyle = '#ad97ff'; ctx.beginPath(); ctx.arc(rk.x, rk.y, rk.r, 0, Math.PI*2); ctx.fill();
+    const rk = rocks[i]; rk.y += rk.sp;
+    const rg = ctx.createRadialGradient(rk.x - rk.r * 0.3, rk.y - rk.r * 0.3, 2, rk.x, rk.y, rk.r);
+    rg.addColorStop(0, '#e9d5ff'); rg.addColorStop(0.55, '#9333ea'); rg.addColorStop(1, '#3b0764');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(rk.x, rk.y, rk.r, 0, Math.PI*2); ctx.fill();
     let hit = false;
     for (let j = bullets.length - 1; j >= 0; j--) {
-      if (Math.hypot(bullets[j].x - rk.x, bullets[j].y - rk.y) < rk.r + 6) { bullets.splice(j, 1); rocks.splice(i, 1); score += 10; wave = 1 + Math.floor(score / 100); hud(); hit = true; break; }
+      if (Math.hypot(bullets[j].x - rk.x, bullets[j].y - rk.y) < rk.r + 6) { bullets.splice(j, 1); rocks.splice(i, 1); score += 10; wave = 1 + Math.floor(score / 100); hud(); window.VibeAudio?.sfx('boom'); hit = true; break; }
     }
     if (hit) continue;
     if (Math.hypot(rk.x - ship.x, rk.y - ship.y) < rk.r + 14) {
-      rocks.splice(i, 1); lives--; hud();
-      if (lives <= 0) { run = false; resEl.style.display = 'block'; resEl.textContent = '최종 점수: ' + score + '점'; btn.textContent = '다시 출격하기'; ov.classList.remove('hidden'); return; }
+      rocks.splice(i, 1); lives--; hud(); window.VibeAudio?.sfx('hit');
+      if (lives <= 0) { window.VibeAudio?.sfx('lose'); run = false; resEl.style.display = 'block'; resEl.textContent = '최종 점수: ' + score + '점'; btn.textContent = '다시 출격하기'; ov.classList.remove('hidden'); return; }
       continue;
     }
     if (rk.y > 445) rocks.splice(i, 1);
@@ -119,6 +137,7 @@ btn.addEventListener('click', () => { reset(); ov.classList.add('hidden'); run =
   h1 { font-size: 24px; color: #b5fa78; font-weight: 900; } p { font-size: 13.5px; color: #b8b6cd; max-width: 320px; line-height: 1.5; }
   button { background: #b5fa78; color: #192310; border: none; padding: 11px 26px; border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
 </style>
+<script src="__ASSET_BASE__/games/game-audio.js?v=1"></script>
 </head>
 <body>
   <div class="hud"><div>점수 <span id="sc" style="color:#b5fa78;">0</span></div><div>최고 기록 <span id="best" style="color:#ad97ff;">0</span></div></div>
@@ -130,6 +149,8 @@ btn.addEventListener('click', () => { reset(); ov.classList.add('hidden'); run =
     <button type="button" id="br">오른쪽 ▶</button>
   </div>
 <script>
+window.VibeAudio?.init({ bgmUrl: '__ASSET_BASE__/assets/audio/bgm-mint-jump.mp3', volume: 0.24, mountSelector: '.hud' });
+const bgImg = new Image(); bgImg.src = '__ASSET_BASE__/assets/games/mint-bg.jpg';
 const c = document.getElementById('c'), ctx = c.getContext('2d'), ov = document.getElementById('ov'), btn = document.getElementById('btn');
 const scEl = document.getElementById('sc'), bestEl = document.getElementById('best'), msgEl = document.getElementById('msg');
 let best = 0, run = false, score = 0, keys = {}, p = {}, plats = [];
@@ -139,12 +160,19 @@ function loop() {
   if (keys['ArrowLeft'] || keys['a']) p.vx = -5.5; else if (keys['ArrowRight'] || keys['d']) p.vx = 5.5; else p.vx *= 0.85;
   p.x += p.vx; if (p.x < -14) p.x = 534; if (p.x > 534) p.x = -14;
   p.vy += 0.38; p.y += p.vy;
-  if (p.vy > 0) for (const pl of plats) if (p.x + 12 > pl.x && p.x - 12 < pl.x + pl.w && p.y + 16 >= pl.y && p.y + 16 <= pl.y + 14) p.vy = -10.8;
+  if (p.vy > 0) for (const pl of plats) if (p.x + 12 > pl.x && p.x - 12 < pl.x + pl.w && p.y + 16 >= pl.y && p.y + 16 <= pl.y + 14) { p.vy = -10.8; window.VibeAudio?.sfx('jump'); }
   if (p.y < 180) { const diff = 180 - p.y; p.y = 180; score += Math.floor(diff); scEl.textContent = score; for (const pl of plats) { pl.y += diff; if (pl.y > 425) { pl.y = -10; pl.x = Math.random() * 410 + 15; } } }
-  if (p.y > 445) { run = false; if (score > best) { best = score; bestEl.textContent = best; } msgEl.style.display = 'block'; msgEl.textContent = '달성 높이: ' + score + 'm'; btn.textContent = '다시 점프하기'; ov.classList.remove('hidden'); return; }
+  if (p.y > 445) { window.VibeAudio?.sfx('lose'); run = false; if (score > best) { best = score; bestEl.textContent = best; } msgEl.style.display = 'block'; msgEl.textContent = '달성 높이: ' + score + 'm'; btn.textContent = '다시 점프하기'; ov.classList.remove('hidden'); return; }
   ctx.clearRect(0, 0, 520, 420);
-  plats.forEach(pl => { ctx.fillStyle = '#25443a'; ctx.fillRect(pl.x, pl.y, pl.w, 12); ctx.fillStyle = '#b5fa78'; ctx.fillRect(pl.x, pl.y, pl.w, 4); });
-  ctx.fillStyle = '#b5fa78'; ctx.fillRect(p.x - 12, p.y - 12, 24, 24); ctx.fillStyle = '#192310'; ctx.fillRect(p.x - 6, p.y - 5, 4, 4); ctx.fillRect(p.x + 2, p.y - 5, 4, 4);
+  if (bgImg.complete && bgImg.naturalWidth > 0) {
+    ctx.save(); ctx.globalAlpha = 0.72;
+    ctx.drawImage(bgImg, 0, 0, 520, 420);
+    ctx.restore();
+  }
+  plats.forEach(pl => { ctx.fillStyle = '#1b3b31'; ctx.fillRect(pl.x, pl.y, pl.w, 12); ctx.fillStyle = '#b5fa78'; ctx.fillRect(pl.x, pl.y, pl.w, 5); });
+  ctx.fillStyle = '#b5fa78'; ctx.beginPath(); ctx.roundRect(p.x - 13, p.y - 13, 26, 26, 7); ctx.fill();
+  ctx.fillStyle = '#192310'; ctx.fillRect(p.x - 6, p.y - 5, 4, 5); ctx.fillRect(p.x + 2, p.y - 5, 4, 5);
+  ctx.fillStyle = '#f472b6'; ctx.fillRect(p.x - 9, p.y + 1, 3, 2); ctx.fillRect(p.x + 6, p.y + 1, 3, 2);
   requestAnimationFrame(loop);
 }
 window.addEventListener('keydown', e => { if (['ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault(); keys[e.key] = true; });
@@ -190,6 +218,7 @@ btn.addEventListener('click', () => { init(); ov.classList.add('hidden'); run = 
   h1 { font-size: 24px; color: #f472b6; font-weight: 900; } p { font-size: 13.5px; color: #b8b6cd; max-width: 310px; line-height: 1.5; }
   button { background: #b5fa78; color: #192310; border: none; padding: 11px 26px; border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
 </style>
+<script src="__ASSET_BASE__/games/game-audio.js?v=1"></script>
 </head>
 <body>
   <div class="hud"><div>STAGE <span id="st" style="color:#ad97ff;">1 / 2</span></div><div>TIME <span id="tm" style="color:#b5fa78;">0.0s</span></div></div>
@@ -203,6 +232,8 @@ btn.addEventListener('click', () => { init(); ov.classList.add('hidden'); run = 
     <button type="button" class="dr" data-dx="1" data-dy="0" aria-label="오른쪽">▶</button>
   </div>
 <script>
+window.VibeAudio?.init({ bgmUrl: '__ASSET_BASE__/assets/audio/bgm-neon-maze.mp3', volume: 0.24, mountSelector: '.hud' });
+const bgImg = new Image(); bgImg.onload = () => draw(); bgImg.src = '__ASSET_BASE__/assets/games/maze-bg.jpg';
 const maps = [['###########','#S..#.....#','###.#.###.#','#...#...#.#','#.#####.#.#','#.....#...#','#.###.###.#','#.#.......#','#.#.#####E#','###########'],['###########','#S#...#...#','#.#.#.#.#.#','#...#...#.#','###.#####.#','#...#.....#','#.###.###.#','#...#.#...#','###...#..E#','###########']];
 const c = document.getElementById('c'), ctx = c.getContext('2d'), ov = document.getElementById('ov'), btn = document.getElementById('btn');
 const stEl = document.getElementById('st'), tmEl = document.getElementById('tm'), resEl = document.getElementById('res');
@@ -210,11 +241,17 @@ let stage = 0, player = { x: 1, y: 1 }, startTs = 0, timerId = null, run = false
 function loadStage(idx) { stage = idx; stEl.textContent = (stage + 1) + ' / ' + maps.length; const m = maps[stage]; for (let y = 0; y < m.length; y++) for (let x = 0; x < m[y].length; x++) if (m[y][x] === 'S') player = { x, y }; draw(); }
 function draw() {
   const m = maps[stage]; ctx.clearRect(0, 0, 440, 396);
+  if (bgImg.complete && bgImg.naturalWidth > 0) {
+    ctx.save(); ctx.globalAlpha = 0.52;
+    ctx.drawImage(bgImg, 0, 0, 440, 396);
+    ctx.restore();
+  }
   for (let y = 0; y < m.length; y++) for (let x = 0; x < m[y].length; x++) {
     const ch = m[y][x];
-    if (ch === '#') { ctx.fillStyle = '#2d1c3c'; ctx.fillRect(x*T+2, y*T+2, T-4, T-4); ctx.strokeStyle = '#f472b6'; ctx.strokeRect(x*T+2, y*T+2, T-4, T-4); }
+    if (ch === '#') { ctx.fillStyle = 'rgba(45,28,60,0.92)'; ctx.fillRect(x*T+2, y*T+2, T-4, T-4); ctx.strokeStyle = '#f472b6'; ctx.strokeRect(x*T+2, y*T+2, T-4, T-4); }
     else if (ch === 'E') { ctx.fillStyle = '#b5fa78'; ctx.fillRect(x*T+8, y*T+8, T-16, T-16); }
   }
+  ctx.fillStyle = 'rgba(173,151,255,0.28)'; ctx.beginPath(); ctx.arc(player.x*T + T/2, player.y*T + T/2, 16, 0, Math.PI*2); ctx.fill();
   ctx.fillStyle = '#ad97ff'; ctx.beginPath(); ctx.arc(player.x*T + T/2, player.y*T + T/2, 11, 0, Math.PI*2); ctx.fill();
 }
 function move(dx, dy) {
@@ -222,8 +259,10 @@ function move(dx, dy) {
   if (m[ny] && m[ny][nx] && m[ny][nx] !== '#') {
     player.x = nx; player.y = ny; draw();
     if (m[ny][nx] === 'E') {
-      if (stage + 1 < maps.length) loadStage(stage + 1);
-      else { run = false; clearInterval(timerId); resEl.style.display = 'block'; resEl.textContent = '탈출 완료! (' + ((Date.now() - startTs)/1000).toFixed(1) + '초)'; btn.textContent = '다시 도전하기'; ov.classList.remove('hidden'); }
+      if (stage + 1 < maps.length) { window.VibeAudio?.sfx('levelUp'); loadStage(stage + 1); }
+      else { window.VibeAudio?.sfx('win'); run = false; clearInterval(timerId); resEl.style.display = 'block'; resEl.textContent = '탈출 완료! (' + ((Date.now() - startTs)/1000).toFixed(1) + '초)'; btn.textContent = '다시 도전하기'; ov.classList.remove('hidden'); }
+    } else {
+      window.VibeAudio?.sfx('click');
     }
   }
 }

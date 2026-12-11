@@ -114,22 +114,23 @@
     </div>
     <button type="button" class="act-btn" id="actBtn">🍎 채집 · 🎣 낚시</button>
   </div>
+<script src="/games/game-audio.js?v=1"></script>
 <script>
+VibeAudio.init({ bgmUrl: '/assets/audio/bgm-animal-crossing.mp3', volume: 0.25 });
+const loadImg = s => { const i = new Image(); i.src = s; return i; };
+const bgImg = loadImg('/assets/games/ac-bg.jpg');
+const heroImg = loadImg('/assets/games/ac-hero.png');
 const c = document.getElementById('c'), ctx = c.getContext('2d');
 const stEl = document.getElementById('st'), qEl = document.getElementById('questTxt'), bellsEl = document.getElementById('bells');
 const dlg = document.getElementById('dlg'), npcIcon = document.getElementById('npcIcon'), npcName = document.getElementById('npcName'), npcLine = document.getElementById('npcLine');
 const ov = document.getElementById('ov'), btn = document.getElementById('btn'), resEl = document.getElementById('res');
 
-let ac = null;
 function sfx(f, d, t='sine') {
-  try {
-    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = t; o.frequency.value = f;
-    g.gain.setValueAtTime(0.08, ac.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d);
-    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
-  } catch {}
+  if (f >= 1000) VibeAudio.sfx('win');
+  else if (f >= 880) VibeAudio.sfx('levelUp');
+  else if (f >= 800) VibeAudio.sfx('catch');
+  else if (f >= 600) VibeAudio.sfx('apple');
+  else VibeAudio.sfx('click');
 }
 
 let dlgTimer = null;
@@ -268,37 +269,38 @@ function loop(now) {
   trees.forEach(t => { if (!t.hasApple) { t.cd -= dt; if (t.cd <= 0) t.hasApple = true; } });
   seaFish.forEach(f => { f.x += f.vx * dt; if (f.x < 40 || f.x > 540) f.vx *= -1; });
 
-  // Draw grass, sand, sea
-  ctx.fillStyle = '#86efac'; ctx.fillRect(0, 0, 580, 255);
-  ctx.fillStyle = '#fde68a'; ctx.fillRect(0, 248, 580, 50);
-  ctx.fillStyle = '#38bdf8'; ctx.fillRect(0, 296, 580, 114);
-  ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2;
+  // Draw island backdrop or fallback meadow
+  if (bgImg.complete && bgImg.naturalWidth > 0) {
+    ctx.drawImage(bgImg, 0, 0, 580, 410);
+  } else {
+    ctx.fillStyle = '#86efac'; ctx.fillRect(0, 0, 580, 255);
+    ctx.fillStyle = '#fde68a'; ctx.fillRect(0, 248, 580, 50);
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(0, 296, 580, 114);
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.42)'; ctx.lineWidth = 2;
   for (let i = 0; i < 3; i++) {
     ctx.beginPath(); ctx.moveTo(0, 316 + i*26 + Math.sin(frame*0.05+i)*3);
     ctx.lineTo(580, 316 + i*26 + Math.cos(frame*0.05+i)*3); ctx.stroke();
   }
 
-  // House (upgrades at step 3 or near end)
-  ctx.fillStyle = step >= 3 ? '#ef4444' : '#f97316';
-  ctx.beginPath(); ctx.moveTo(35, 115); ctx.lineTo(75, 75); ctx.lineTo(115, 115); ctx.fill();
-  ctx.fillStyle = step >= 3 ? '#fef2f2' : '#fed7aa';
-  ctx.fillRect(45, 115, 60, 40);
-  ctx.fillStyle = '#78350f'; ctx.fillRect(67, 130, 16, 25);
+  // Upgrade glow badge near house at step 3
+  if (step >= 3) {
+    ctx.fillStyle = 'rgba(253, 224, 71, 0.28)';
+    ctx.beginPath(); ctx.arc(75, 118, 42, 0, Math.PI * 2); ctx.fill();
+  }
 
-  // NPC Nook/Isabelle near house
-  ctx.fillStyle = '#fef3c7'; ctx.fillRect(118, 134, 18, 18);
-  ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.arc(127, 126, 11, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.arc(121, 117, 4, 0, Math.PI*2); ctx.arc(133, 117, 4, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#0f172a'; ctx.fillRect(123, 125, 2.5, 2.5); ctx.fillRect(129, 125, 2.5, 2.5);
-
-  // Trees
+  // Interactive Apple markers & harvestable trees
   trees.forEach(t => {
-    ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.beginPath(); ctx.ellipse(t.x, t.y + 22, 18, 6, 0, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#92400e'; ctx.fillRect(t.x - 6, t.y - 2, 12, 24);
-    ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.arc(t.x, t.y - 16, 25, 0, Math.PI*2); ctx.fill();
+    if (!(bgImg.complete && bgImg.naturalWidth > 0)) {
+      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.beginPath(); ctx.ellipse(t.x, t.y + 22, 18, 6, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#92400e'; ctx.fillRect(t.x - 6, t.y - 2, 12, 24);
+      ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.arc(t.x, t.y - 16, 25, 0, Math.PI*2); ctx.fill();
+    }
     if (t.hasApple) {
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath(); ctx.arc(t.x - 10, t.y - 18, 5, 0, Math.PI*2); ctx.arc(t.x + 9, t.y - 12, 5, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = 'rgba(239,68,68,0.95)';
+      ctx.beginPath(); ctx.arc(t.x - 10, t.y - 14, 6.5, 0, Math.PI*2); ctx.arc(t.x + 9, t.y - 9, 6.5, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(t.x - 12, t.y - 16, 2, 0, Math.PI*2); ctx.arc(t.x + 7, t.y - 11, 2, 0, Math.PI*2); ctx.fill();
     }
   });
 
@@ -318,15 +320,22 @@ function loop(now) {
     }
   }
 
-  // Player villager character with hat, backpack, walking bob
+  // Player villager sprite
   const bob = Math.abs(Math.sin(player.walk)) * 3;
-  ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.beginPath(); ctx.ellipse(player.x, player.y + 18, 12, 5, 0, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#f43f5e'; ctx.fillRect(player.x - 10, player.y - 2 - bob, 20, 18); // shirt
-  ctx.fillStyle = '#38bdf8'; ctx.fillRect(player.x - 9, player.y + 10 - bob, 7, 7); ctx.fillRect(player.x + 2, player.y + 10 - bob, 7, 7); // shorts/shoes
-  ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(player.x, player.y - 11 - bob, 12, 0, Math.PI*2); ctx.fill(); // face
-  ctx.fillStyle = '#b5fa78'; ctx.beginPath(); ctx.arc(player.x, player.y - 16 - bob, 12, Math.PI, 0); ctx.fill(); // cute green cap
-  ctx.fillRect(player.x - 13, player.y - 16 - bob, 26, 4);
-  ctx.fillStyle = '#0f172a'; ctx.fillRect(player.x - 4 + player.dir*2, player.y - 12 - bob, 2.5, 3); ctx.fillRect(player.x + 2 + player.dir*2, player.y - 12 - bob, 2.5, 3);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(player.x, player.y + 18, 14, 5.5, 0, 0, Math.PI*2); ctx.fill();
+  if (heroImg.complete && heroImg.naturalWidth > 0) {
+    const sh = 50, sw = sh * (heroImg.naturalWidth / heroImg.naturalHeight);
+    ctx.save(); ctx.translate(player.x, player.y - bob); ctx.scale(player.dir, 1);
+    ctx.drawImage(heroImg, -sw / 2, -sh + 18, sw, sh);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = '#f43f5e'; ctx.fillRect(player.x - 10, player.y - 2 - bob, 20, 18);
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(player.x - 9, player.y + 10 - bob, 7, 7); ctx.fillRect(player.x + 2, player.y + 10 - bob, 7, 7);
+    ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(player.x, player.y - 11 - bob, 12, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#b5fa78'; ctx.beginPath(); ctx.arc(player.x, player.y - 16 - bob, 12, Math.PI, 0); ctx.fill();
+    ctx.fillRect(player.x - 13, player.y - 16 - bob, 26, 4);
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(player.x - 4 + player.dir*2, player.y - 12 - bob, 2.5, 3); ctx.fillRect(player.x + 2 + player.dir*2, player.y - 12 - bob, 2.5, 3);
+  }
 
   // Particles
   for (let i = particles.length - 1; i >= 0; i--) {

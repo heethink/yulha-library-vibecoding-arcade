@@ -24,6 +24,7 @@
     .overlay h2{font-size:18px!important}
   }
 </style>
+<script src="/games/game-audio.js?v=1"></script>
 </head>
 <body>
 <div class="hud">
@@ -63,8 +64,12 @@
   const ov = document.getElementById('ov'), ovDesc = document.getElementById('ovDesc');
   const startBtn = document.getElementById('startBtn'), storyText = document.getElementById('storyText');
 
+  window.VibeAudio?.init({ bgmUrl: '/assets/audio/bgm-roblox-obby.mp3', volume: 0.24, mountSelector: '.hud' });
+  const bgImg = new Image(); bgImg.src = '/assets/games/obby-bg.jpg';
+  const heroImg = new Image(); heroImg.src = '/assets/games/obby-hero.png';
   let ac;
   function tone(f, d = 0.09, type = 'triangle', v = 0.1) {
+    if (window.VibeAudio) { window.VibeAudio.tone(f, d, type, v); return; }
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       const o = ac.createOscillator(), g = ac.createGain();
@@ -154,7 +159,7 @@
   function respawn() {
     retries++;
     retryUi.textContent = `재도전 ${retries}`;
-    tone(190, 0.16, 'sawtooth', 0.1);
+    window.VibeAudio ? window.VibeAudio.sfx('hit') : tone(190, 0.16, 'sawtooth', 0.1);
     p.x = 64; p.y = 240; p.vx = 0; p.vy = 0; p.g = false;
     camX = 0;
   }
@@ -163,7 +168,7 @@
     if (!run || !p.g) return;
     p.vy = -10.8;
     p.g = false;
-    tone(480, 0.1, 'sine', 0.11);
+    window.VibeAudio ? window.VibeAudio.sfx('jump') : tone(480, 0.1, 'sine', 0.11);
   }
 
   window.addEventListener('keydown', e => {
@@ -206,6 +211,17 @@
     ctx.save();
     ctx.translate(x + p.w / 2, y + p.h);
     const swing = p.g && Math.abs(p.vx) > 0.2 ? Math.sin(p.walk) * 5 : (p.g ? 0 : -4);
+    ctx.fillStyle = 'rgba(15,23,42,0.28)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
+    if (heroImg.complete && heroImg.naturalWidth > 0) {
+      ctx.scale(p.dir, 1);
+      const bob = p.g && Math.abs(p.vx) > 0.2 ? Math.abs(Math.sin(p.walk)) * 3 : 0;
+      const tilt = p.g ? (Math.abs(p.vx) > 0.2 ? Math.sin(p.walk) * 0.06 : 0) : -0.08;
+      ctx.rotate(tilt);
+      ctx.drawImage(heroImg, -23, -46 - bob, 46, 46);
+      ctx.restore();
+      return;
+    }
     // Legs
     ctx.fillStyle = '#1d4ed8';
     ctx.fillRect(-10, -14 + Math.max(0, swing * 0.5), 8, 14);
@@ -317,6 +333,16 @@
     const grad = ctx.createLinearGradient(0, 0, 0, c.height);
     grad.addColorStop(0, s.sky[0]); grad.addColorStop(1, s.sky[1]);
     ctx.fillStyle = grad; ctx.fillRect(0, 0, c.width, c.height);
+    if (bgImg.complete && bgImg.naturalWidth > 0) {
+      const px = -((camX * 0.18) % c.width);
+      ctx.save();
+      ctx.globalAlpha = stIdx === 0 ? 0.88 : 0.36;
+      ctx.drawImage(bgImg, px, 0, c.width, c.height);
+      ctx.drawImage(bgImg, px + c.width, 0, c.width, c.height);
+      ctx.restore();
+      if (stIdx === 1) { ctx.fillStyle = 'rgba(30,27,75,0.45)'; ctx.fillRect(0, 0, c.width, c.height); }
+      if (stIdx === 2) { ctx.fillStyle = 'rgba(124,45,18,0.28)'; ctx.fillRect(0, 0, c.width, c.height); }
+    }
 
     // Decorative clouds / stars
     ctx.fillStyle = stIdx === 1 ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.45)';
