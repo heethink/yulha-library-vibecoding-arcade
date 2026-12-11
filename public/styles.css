@@ -2258,26 +2258,45 @@ textarea {
     grid-template-columns: 1fr;
   }
   .player-body {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
+  .stage-col {
+    flex: 0 0 auto;
+    min-height: 0;
+  }
   .side-col {
+    flex: 0 0 auto;
     border-left: none;
     border-top: 1px solid var(--line);
     overflow-y: visible;
   }
-  .stage-col {
-    min-height: 0;
-  }
   .iframe-wrap {
     flex: none;
-    height: min(60dvh, 500px);
-    min-height: 360px;
+    height: min(64dvh, 520px);
+    min-height: 410px;
   }
   #playerDialog.has-touch-pad .iframe-wrap {
-    height: min(46dvh, 390px);
+    height: min(48dvh, 390px);
     min-height: 290px;
+  }
+  .player-dialog.is-fullscreen .player-body {
+    overflow: hidden;
+  }
+  .player-dialog.is-fullscreen .stage-col {
+    flex: 1;
+    min-height: 0;
+  }
+  .player-dialog.is-fullscreen .iframe-wrap,
+  #playerDialog.is-fullscreen .iframe-wrap {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    max-height: none;
   }
   .iframe-wrap iframe {
     min-height: 0;
@@ -2406,12 +2425,24 @@ textarea {
     padding: 8px;
   }
   .iframe-wrap {
-    height: min(63dvh, 520px);
-    min-height: 390px;
+    flex: none;
+    height: min(66dvh, 520px);
+    min-height: 410px;
   }
   #playerDialog.has-touch-pad .iframe-wrap {
-    height: min(46dvh, 390px);
-    min-height: 280px;
+    height: min(48dvh, 390px);
+    min-height: 290px;
+  }
+  #playerDialog.is-fullscreen .stage-col {
+    flex: 1;
+    min-height: 0;
+    padding: 6px;
+  }
+  #playerDialog.is-fullscreen .iframe-wrap {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    max-height: none;
   }
   .iframe-wrap iframe {
     min-height: 0;
