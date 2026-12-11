@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>농구 3점슛 토너먼트</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#1e1b4b;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;padding:10px;user-select:none}
+  .hud{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%;max-width:560px;margin-bottom:8px;font-weight:800;font-size:13px}
+  .pill{background:rgba(255,255,255,0.14);padding:6px 12px;border-radius:999px}
+  .wrap{position:relative;width:100%;max-width:560px;border-radius:18px;overflow:hidden;border:3px solid #f97316;box-shadow:0 16px 36px rgba(0,0,0,0.45)}
+  canvas{display:block;width:100%;height:auto;background:#312e81;cursor:pointer}
+  .story-bar{width:100%;max-width:560px;margin-top:8px;background:rgba(30,27,75,0.94);border:1.5px solid #fb923c;border-radius:12px;padding:8px 12px;font-size:12.5px;display:flex;align-items:center;gap:10px}
+  .tag{background:#f97316;color:#fff;font-weight:900;padding:3px 9px;border-radius:999px;white-space:nowrap;font-size:11.5px}
+  .btn{margin-top:8px;padding:11px 24px;border:none;border-radius:999px;background:linear-gradient(135deg,#f97316,#ef4444);color:#fff;font-weight:900;font-size:14px;cursor:pointer;display:none}
+</style>
+</head>
+<body>
+<div class="hud">
+  <div class="pill" id="roundUi">ROUND 1/3 · 교내 예선</div>
+  <div class="pill" id="scUi">점수 0 / 목표 4</div>
+  <div class="pill" id="tmUi">⏱ 30s</div>
+</div>
+<div class="wrap">
+  <canvas id="c" width="560" height="360"></canvas>
+</div>
+<div class="story-bar">
+  <span class="tag">주장 태웅</span>
+  <span id="storyText">예선전! 화면을 드래그하거나(또는 스페이스바) 점선 궤적을 보고 골대에 공을 던져 4점을 달성하세요!</span>
+</div>
+<button class="btn" id="nextBtn">다음 라운드 진출 ▶</button>
+<script>
+(() => {
+  const c = document.getElementById('c'), ctx = c.getContext('2d');
+  const roundUi = document.getElementById('roundUi'), scUi = document.getElementById('scUi'), tmUi = document.getElementById('tmUi');
+  const storyText = document.getElementById('storyText'), nextBtn = document.getElementById('nextBtn');
+
+  let ac;
+  function tone(f, d = 0.09, type = 'sine', v = 0.1) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(v, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d);
+      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+    } catch {}
+  }
+
+  const rounds = [
+    { name: 'ROUND 1/3 · 교내 예선', goal: 4, time: 30, hoopSpd: 0.7, story: '예선전! 골대가 천천히 움직여요. 30초 안에 4점을 넣어 준결승에 진출하세요!' },
+    { name: 'ROUND 2/3 · 지역 준결승', goal: 7, time: 32, hoopSpd: 1.25, story: '준결승! 연속 클린 샷 보너스로 콤보를 쌓아 7점을 달성해보세요!' },
+    { name: 'ROUND 3/3 · 전국 결승 MVP전', goal: 10, time: 35, hoopSpd: 1.7, story: '대망의 결승전! 10점을 돌파하면 대회 MVP 트로피를 거머쥘 수 있어요!' }
+  ];
+
+  let rIdx = 0, score = 0, time = 30, combo = 0, ended = false, lastTs = 0, animT = 0, secAcc = 0;
+  let hoop = { x: 430, y: 122, dir: 1 }, sparks = [];
+  let ball = { x: 96, y: 274, vx: 0, vy: 0, fly: false, scored: false };
+  let drag = null, cur = null, playerJump = 0;
+
+  function loadRound(i) {
+    rIdx = i;
+    const r = rounds[rIdx];
+    score = 0; time = r.time; combo = 0; ended = false; secAcc = 0;
+    ball = { x: 96, y: 274, vx: 0, vy: 0, fly: false, scored: false };
+    hoop.y = 122;
+    roundUi.textContent = r.name;
+    scUi.textContent = `점수 0 / 목표 ${r.goal}`;
+    tmUi.textContent = `⏱ ${time}s`;
+    storyText.textContent = r.story;
+    nextBtn.style.display = 'none';
+  }
+
+  function resetBall() {
+    ball = { x: 96, y: 274, vx: 0, vy: 0, fly: false, scored: false };
+  }
+
+  function pos(e) {
+    const rect = c.getBoundingClientRect();
+    return { x: (e.clientX - rect.left) * (c.width / rect.width), y: (e.clientY - rect.top) * (c.height / rect.height) };
+  }
+
+  function launch(vx, vy) {
+    if (ended || ball.fly) return;
+    ball.vx = Math.max(3, Math.min(13.5, vx));
+    ball.vy = Math.max(-15, Math.min(-4, vy));
+    ball.fly = true;
+    playerJump = 18;
+    tone(320, 0.08, 'triangle', 0.09);
+  }
+
+  c.addEventListener('pointerdown', e => {
+    if (ended || ball.fly) return;
+    drag = pos(e); cur = drag;
+  });
+  c.addEventListener('pointermove', e => { if (drag) cur = pos(e); });
+  window.addEventListener('pointerup', () => {
+    if (!drag || !cur) { drag = null; return; }
+    const dx = cur.x - drag.x, dy = cur.y - drag.y;
+    if (Math.hypot(dx, dy) > 10) {
+      launch(dx * 0.085, dy * 0.1);
+    } else {
+      launch(7.6, -11.4);
+    }
+    drag = null; cur = null;
+  });
+  window.addEventListener('keydown', e => {
+    if (e.key === ' ') {
+      e.preventDefault();
+      if (!ended && !ball.fly) launch(7.6, -11.4);
+    }
+  });
+
+  function drawPlayer() {
+    const jy = playerJump > 0 ? Math.sin((playerJump / 18) * Math.PI) * 18 : 0;
+    const dribble = !ball.fly && !drag ? Math.abs(Math.sin(animT * 0.14)) * 12 : 0;
+    ctx.save();
+    ctx.translate(70, 326 - jy);
+    // Sneakers & Legs
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(-9, -16, 7, 16); ctx.fillRect(2, -16, 7, 16);
+    // Red-white jersey
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(-10, -36, 20, 20);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('7', -3, -22);
+    // Headband & face
+    ctx.fillStyle = '#fed7aa'; ctx.beginPath(); ctx.arc(0, -45, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(-8, -54, 16, 6);
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(-9, -49, 18, 3);
+    // Shooting / dribbling arm
+    ctx.strokeStyle = '#fed7aa'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(8, -32); ctx.lineTo(24, playerJump > 0 ? -52 : -22 + dribble * 0.4); ctx.stroke();
+    ctx.restore();
+  }
+
+  function update(dt) {
+    animT += dt;
+    if (playerJump > 0) playerJump = Math.max(0, playerJump - dt);
+
+    const r = rounds[rIdx];
+    if (!ended) {
+      secAcc += dt / 60;
+      if (secAcc >= 1) {
+        secAcc -= 1;
+        time = Math.max(0, time - 1);
+        tmUi.textContent = `⏱ ${time}s`;
+        if (time === 0) {
+          ended = true;
+          storyText.textContent = `경기 종료! 목표 ${r.goal}점에 아쉽게 못 미쳤어요. 다시 도전해볼까요?`;
+          nextBtn.textContent = '현재 라운드 다시 도전 ↻';
+          nextBtn.style.display = 'inline-block';
+        }
+      }
+    }
+
+    hoop.y += hoop.dir * r.hoopSpd * dt;
+    if (hoop.y > 195) { hoop.y = 195; hoop.dir = -1; }
+    if (hoop.y < 86) { hoop.y = 86; hoop.dir = 1; }
+
+    if (ball.fly) {
+      ball.vy += 0.34 * dt;
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+
+      // Backboard bounce
+      if (ball.x + 14 > hoop.x + 28 && ball.x - 14 < hoop.x + 36 && ball.y > hoop.y - 54 && ball.y < hoop.y + 12 && ball.vx > 0) {
+        ball.vx = -ball.vx * 0.55;
+      }
+
+      // Score detection
+      if (!ball.scored && ball.vy > 0 && Math.abs(ball.x - hoop.x) < 25 && Math.abs(ball.y - hoop.y) < 16) {
+        ball.scored = true;
+        combo++;
+        const pts = combo >= 2 ? 3 : 2;
+        score += pts;
+        scUi.textContent = `점수 ${score} / 목표 ${r.goal}`;
+        storyText.textContent = combo >= 2 ? `🔥 ${combo}연속 클린 샷! (+${pts}점)` : `🏀 깔끔한 골인! (+${pts}점)`;
+        tone(880, 0.14, 'triangle', 0.12);
+        for (let k = 0; k < 10; k++) sparks.push({ x: hoop.x, y: hoop.y, vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.5) * 4, t: 22 });
+
+        if (score >= r.goal && !ended) {
+          ended = true;
+          if (rIdx < rounds.length - 1) {
+            storyText.textContent = `🎉 ${r.name} 통과! 다음 상대가 기다리고 있어요!`;
+            nextBtn.textContent = `${rounds[rIdx + 1].name} 출전하기 ▶`;
+          } else {
+            storyText.textContent = `🏆 결승전 제패! 율하 농구 토너먼트 MVP에 선정되었습니다!`;
+            nextBtn.textContent = '토너먼트 처음부터 다시 ↻';
+          }
+          nextBtn.style.display = 'inline-block';
+        }
+      }
+
+      if (ball.y > c.height + 24 || ball.x > c.width + 24 || ball.x < -20) {
+        if (!ball.scored) combo = 0;
+        resetBall();
+      }
+    }
+
+    sparks.forEach(sp => { sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.t -= dt; });
+    sparks = sparks.filter(sp => sp.t > 0);
+  }
+
+  function draw() {
+    // Gym backdrop
+    const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+    grad.addColorStop(0, '#1e1b4b'); grad.addColorStop(1, '#312e81');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, c.width, c.height);
+
+    // Hardwood floor
+    ctx.fillStyle = '#d97706'; ctx.fillRect(0, 324, c.width, 36);
+    ctx.fillStyle = '#b45309'; ctx.fillRect(0, 324, c.width, 4);
+
+    // Backboard & Rim
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(hoop.x + 28, hoop.y - 54, 9, 64);
+    ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.strokeRect(hoop.x + 29, hoop.y - 38, 7, 26);
+    ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(hoop.x - 24, hoop.y); ctx.lineTo(hoop.x + 28, hoop.y); ctx.stroke();
+
+    // Net
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2;
+    for (let i = -20; i <= 20; i += 10) {
+      ctx.beginPath(); ctx.moveTo(hoop.x + i, hoop.y); ctx.lineTo(hoop.x + i * 0.55, hoop.y + 30); ctx.stroke();
+    }
+
+    // Trajectory guide dots when dragging
+    if (drag && cur) {
+      const vx = Math.max(3, Math.min(13.5, (cur.x - drag.x) * 0.085));
+      const vy = Math.max(-15, Math.min(-4, (cur.y - drag.y) * 0.1));
+      ctx.fillStyle = 'rgba(253,224,71,0.75)';
+      for (let t = 3; t <= 27; t += 4) {
+        const px = ball.x + vx * t;
+        const py = ball.y + vy * t + 0.5 * 0.34 * t * t;
+        ctx.beginPath(); ctx.arc(px, py, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    drawPlayer();
+
+    // Basketball
+    const dribbleY = !ball.fly && !drag ? Math.abs(Math.sin(animT * 0.14)) * 12 : 0;
+    const bx = ball.x, by = ball.y + dribbleY;
+    ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(bx, by, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx - 13, by); ctx.lineTo(bx + 13, by); ctx.stroke();
+
+    sparks.forEach(sp => { ctx.fillStyle = '#fef08a'; ctx.fillRect(sp.x, sp.y, 4, 4); });
+  }
+
+  function loop(now) {
+    const dt = lastTs ? Math.min(2, (now - lastTs) / 16.6667) : 1;
+    lastTs = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  nextBtn.onclick = () => {
+    if (score < rounds[rIdx].goal) loadRound(rIdx);
+    else if (rIdx < rounds.length - 1) loadRound(rIdx + 1);
+    else loadRound(0);
+  };
+
+  loadRound(0);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

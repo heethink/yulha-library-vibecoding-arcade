@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>타워 오비 점프 대모험</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0f172a;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;padding:10px;user-select:none}
+  .hud{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%;max-width:640px;margin-bottom:8px;font-weight:800;font-size:13px}
+  .pill{background:rgba(255,255,255,0.12);padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.16)}
+  .wrap{position:relative;width:100%;max-width:640px;border-radius:18px;overflow:hidden;border:3px solid #38bdf8;box-shadow:0 16px 36px rgba(0,0,0,0.45)}
+  canvas{display:block;width:100%;height:auto;background:#1e293b}
+  .story-bar{width:100%;max-width:640px;margin-top:8px;background:rgba(15,23,42,0.92);border:1.5px solid #38bdf8;border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:10px;font-size:12.5px}
+  .npc-tag{background:#0284c7;color:#fff;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap;font-size:11.5px}
+  .pad{display:flex;gap:8px;margin-top:8px}
+  .pad button{padding:11px 22px;border-radius:12px;border:none;background:#1e293b;color:#fff;font-weight:800;font-size:16px;cursor:pointer;border:1px solid #475569}
+  .overlay{position:absolute;inset:0;background:rgba(15,23,42,0.86);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:22px}
+  .btn{padding:11px 26px;border:none;border-radius:999px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 6px 16px rgba(14,165,233,0.4)}
+</style>
+</head>
+<body>
+<div class="hud">
+  <div class="pill" id="stageUi">STAGE 1/3 · 하늘 정원</div>
+  <div class="pill" id="progUi">목표: 깃발까지 점프!</div>
+  <div class="pill" id="gemUi">💎 0</div>
+  <div class="pill" id="retryUi">재도전 0</div>
+</div>
+<div class="wrap">
+  <canvas id="c" width="640" height="360"></canvas>
+  <div class="overlay" id="ov">
+    <div style="font-size:44px">🧱🏆</div>
+    <h2 style="margin:0;font-size:22px">타워 오비: 무지개 정상 대모험</h2>
+    <p id="ovDesc" style="margin:0;color:#cbd5e1;font-size:13.5px;max-width:440px;line-height:1.55">
+      전설의 황금 트로피를 찾기 위한 3단계 오비 타워!<br>
+      하늘 정원 → 네온 공장 → 무지개 정상을 돌파하세요.
+    </p>
+    <button class="btn" id="startBtn">모험 시작하기</button>
+  </div>
+</div>
+<div class="story-bar">
+  <span class="npc-tag">가이드 블록맨</span>
+  <span id="storyText">방향키(◀▶)로 이동, 스페이스바로 점프! 움직이는 발판과 레이저를 조심하세요.</span>
+</div>
+<div class="pad">
+  <button id="bl">◀</button>
+  <button id="bj">▲ 점프</button>
+  <button id="br">▶</button>
+</div>
+<script>
+(() => {
+  const c = document.getElementById('c'), ctx = c.getContext('2d');
+  const stageUi = document.getElementById('stageUi'), progUi = document.getElementById('progUi');
+  const gemUi = document.getElementById('gemUi'), retryUi = document.getElementById('retryUi');
+  const ov = document.getElementById('ov'), ovDesc = document.getElementById('ovDesc');
+  const startBtn = document.getElementById('startBtn'), storyText = document.getElementById('storyText');
+
+  let ac;
+  function tone(f, d = 0.09, type = 'triangle', v = 0.1) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(v, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d);
+      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+    } catch {}
+  }
+
+  const stages = [
+    {
+      name: 'STAGE 1/3 · 하늘 정원',
+      sky: ['#38bdf8', '#bae6fd'],
+      story: '1단계 하늘 정원! 기본 점프와 보석 모으기로 워밍업을 해보세요.',
+      goalX: 1120,
+      plats: [
+        { x: 20, y: 292, w: 150, h: 18, c: '#22c55e' },
+        { x: 215, y: 264, w: 105, h: 16, c: '#22c55e' },
+        { x: 370, y: 230, w: 110, h: 16, c: '#38bdf8', mv: { min: 350, max: 430, spd: 1.1 } },
+        { x: 540, y: 200, w: 115, h: 16, c: '#22c55e' },
+        { x: 705, y: 240, w: 105, h: 16, c: '#eab308' },
+        { x: 865, y: 195, w: 115, h: 16, c: '#22c55e' },
+        { x: 1030, y: 170, w: 140, h: 20, c: '#f59e0b', goal: true }
+      ],
+      lasers: [],
+      gems: [{ x: 265, y: 232 }, { x: 595, y: 168 }, { x: 920, y: 162 }]
+    },
+    {
+      name: 'STAGE 2/3 · 네온 공장',
+      sky: ['#1e1b4b', '#312e81'],
+      story: '2단계 네온 공장! 반짝이는 레이저와 움직이는 발판을 조심해서 건너세요.',
+      goalX: 1210,
+      plats: [
+        { x: 20, y: 292, w: 135, h: 18, c: '#a855f7' },
+        { x: 200, y: 260, w: 100, h: 16, c: '#ec4899' },
+        { x: 345, y: 220, w: 105, h: 16, c: '#06b6d4', mv: { min: 330, max: 445, spd: 1.4 } },
+        { x: 530, y: 255, w: 125, h: 16, c: '#8b5cf6' },
+        { x: 710, y: 208, w: 100, h: 16, c: '#ec4899' },
+        { x: 865, y: 175, w: 100, h: 16, c: '#06b6d4', mv: { min: 840, max: 960, spd: 1.5 } },
+        { x: 1030, y: 210, w: 95, h: 16, c: '#8b5cf6' },
+        { x: 1150, y: 170, w: 140, h: 20, c: '#f59e0b', goal: true }
+      ],
+      lasers: [{ x: 590, y: 238, w: 16, h: 17 }, { x: 1075, y: 193, w: 16, h: 17 }],
+      gems: [{ x: 250, y: 228 }, { x: 760, y: 174 }, { x: 1078, y: 165 }]
+    },
+    {
+      name: 'STAGE 3/3 · 무지개 정상',
+      sky: ['#7c2d12', '#f97316'],
+      story: '마지막 무지개 정상! 황금 트로피가 기다리고 있어요!',
+      goalX: 1290,
+      plats: [
+        { x: 20, y: 292, w: 130, h: 18, c: '#f43f5e' },
+        { x: 195, y: 255, w: 95, h: 16, c: '#f97316' },
+        { x: 340, y: 215, w: 95, h: 16, c: '#eab308', mv: { min: 325, max: 410, spd: 1.55 } },
+        { x: 500, y: 178, w: 105, h: 16, c: '#22c55e' },
+        { x: 660, y: 230, w: 115, h: 16, c: '#06b6d4' },
+        { x: 830, y: 188, w: 95, h: 16, c: '#3b82f6', mv: { min: 810, max: 915, spd: 1.65 } },
+        { x: 990, y: 152, w: 115, h: 16, c: '#a855f7' },
+        { x: 1210, y: 150, w: 150, h: 22, c: '#fbbf24', goal: true }
+      ],
+      lasers: [{ x: 715, y: 213, w: 18, h: 17 }, { x: 1045, y: 135, w: 18, h: 17 }],
+      gems: [{ x: 242, y: 222 }, { x: 552, y: 144 }, { x: 1048, y: 106 }]
+    }
+  ];
+
+  let stIdx = 0, run = false, lastTs = 0, camX = 0, retries = 0, totalGems = 0, animT = 0, bannerT = 0;
+  let plats = [], lasers = [], gems = [], sparks = [];
+  const keys = { l: false, r: false };
+  const p = { x: 60, y: 240, w: 28, h: 42, vx: 0, vy: 0, g: false, dir: 1, walk: 0 };
+
+  function loadStage(i) {
+    stIdx = i;
+    const s = stages[stIdx];
+    plats = s.plats.map(pl => ({ ...pl, ox: pl.x, dir: 1 }));
+    lasers = s.lasers.map(l => ({ ...l }));
+    gems = s.gems.map(g => ({ ...g, got: false }));
+    sparks = [];
+    p.x = 64; p.y = 240; p.vx = 0; p.vy = 0; p.g = false;
+    camX = 0;
+    bannerT = 95;
+    stageUi.textContent = s.name;
+    storyText.textContent = s.story;
+    progUi.textContent = '진행도 0%';
+  }
+
+  function respawn() {
+    retries++;
+    retryUi.textContent = `재도전 ${retries}`;
+    tone(190, 0.16, 'sawtooth', 0.1);
+    p.x = 64; p.y = 240; p.vx = 0; p.vy = 0; p.g = false;
+    camX = 0;
+  }
+
+  function jump() {
+    if (!run || !p.g) return;
+    p.vy = -10.8;
+    p.g = false;
+    tone(480, 0.1, 'sine', 0.11);
+  }
+
+  window.addEventListener('keydown', e => {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' '].includes(e.key)) e.preventDefault();
+    if (e.key === 'ArrowLeft') keys.l = true;
+    if (e.key === 'ArrowRight') keys.r = true;
+    if (e.key === 'ArrowUp' || e.key === ' ') jump();
+  });
+  window.addEventListener('keyup', e => {
+    if (e.key === 'ArrowLeft') keys.l = false;
+    if (e.key === 'ArrowRight') keys.r = false;
+  });
+
+  const bindHold = (el, k) => {
+    el.onpointerdown = () => { keys[k] = true; };
+    el.onpointerup = el.onpointerleave = el.onpointercancel = () => { keys[k] = false; };
+  };
+  bindHold(document.getElementById('bl'), 'l');
+  bindHold(document.getElementById('br'), 'r');
+  document.getElementById('bj').onpointerdown = jump;
+
+  function drawAvatar(x, y) {
+    ctx.save();
+    ctx.translate(x + p.w / 2, y + p.h);
+    const swing = p.g && Math.abs(p.vx) > 0.2 ? Math.sin(p.walk) * 5 : (p.g ? 0 : -4);
+    // Legs
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(-10, -14 + Math.max(0, swing * 0.5), 8, 14);
+    ctx.fillRect(2, -14 + Math.max(0, -swing * 0.5), 8, 14);
+    // Torso
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(-11, -30, 22, 17);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(-5, -26, 10, 7);
+    // Arms
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-16, -29 + swing * 0.4, 5, 13);
+    ctx.fillRect(11, -29 - swing * 0.4, 5, 13);
+    // Blocky Head
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-9, -44, 18, 15);
+    // Sunglasses
+    ctx.fillStyle = '#0f172a';
+    const ex = p.dir > 0 ? 1 : -1;
+    ctx.fillRect(-7 + ex, -39, 6, 4);
+    ctx.fillRect(1 + ex, -39, 6, 4);
+    ctx.fillRect(-1 + ex, -38, 2, 2);
+    // Red Cap
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-10, -47, 20, 5);
+    ctx.fillRect(p.dir > 0 ? 0 : -14, -44, 14, 3);
+    ctx.restore();
+  }
+
+  function update(dt) {
+    animT += dt;
+    if (bannerT > 0) bannerT -= dt;
+
+    plats.forEach(pl => {
+      if (pl.mv) {
+        const prev = pl.x;
+        pl.x += pl.dir * pl.mv.spd * dt;
+        if (pl.x > pl.mv.max) { pl.x = pl.mv.max; pl.dir = -1; }
+        if (pl.x < pl.mv.min) { pl.x = pl.mv.min; pl.dir = 1; }
+        pl.dx = pl.x - prev;
+      } else {
+        pl.dx = 0;
+      }
+    });
+
+    p.vx = (keys.r ? 3.5 : 0) - (keys.l ? 3.5 : 0);
+    if (p.vx > 0) p.dir = 1;
+    if (p.vx < 0) p.dir = -1;
+    if (Math.abs(p.vx) > 0.1 && p.g) p.walk += 0.25 * dt;
+
+    p.x = Math.max(8, p.x + p.vx * dt);
+    const prevY = p.y;
+    p.vy = Math.min(11, p.vy + 0.52 * dt);
+    p.y += p.vy * dt;
+    p.g = false;
+
+    for (const pl of plats) {
+      if (p.vy >= 0 && p.x + p.w - 4 > pl.x && p.x + 4 < pl.x + pl.w && prevY + p.h <= pl.y + 8 && p.y + p.h >= pl.y) {
+        p.y = pl.y - p.h;
+        p.vy = 0;
+        p.g = true;
+        if (pl.dx) p.x += pl.dx;
+        if (pl.goal) {
+          tone(784, 0.14, 'triangle', 0.12);
+          if (stIdx < stages.length - 1) {
+            loadStage(stIdx + 1);
+            return;
+          } else {
+            run = false;
+            ov.style.display = 'flex';
+            ovDesc.innerHTML = `축하합니다! 무지개 정상 황금 트로피를 획득했어요!<br>수집 보석 <b>${totalGems}개</b> · 총 재도전 <b>${retries}회</b>`;
+            startBtn.textContent = '처음부터 다시 도전';
+            return;
+          }
+        }
+      }
+    }
+
+    for (const l of lasers) {
+      if (p.x + p.w - 4 > l.x && p.x + 4 < l.x + l.w && p.y + p.h - 2 > l.y && p.y + 4 < l.y + l.h) {
+        respawn();
+        return;
+      }
+    }
+
+    gems.forEach(g => {
+      if (!g.got && Math.hypot((p.x + p.w / 2) - g.x, (p.y + p.h / 2) - g.y) < 26) {
+        g.got = true;
+        totalGems++;
+        gemUi.textContent = `💎 ${totalGems}`;
+        tone(920, 0.1, 'sine', 0.11);
+        for (let k = 0; k < 8; k++) sparks.push({ x: g.x, y: g.y, vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.5) * 4, t: 20 });
+      }
+    });
+
+    sparks.forEach(s => { s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt; });
+    sparks = sparks.filter(s => s.t > 0);
+
+    if (p.y > c.height + 50) { respawn(); return; }
+
+    const s = stages[stIdx];
+    camX = Math.max(0, Math.min(s.goalX - 420, p.x - 220));
+    const pct = Math.min(100, Math.max(0, Math.round((p.x / s.goalX) * 100)));
+    progUi.textContent = `진행도 ${pct}%`;
+  }
+
+  function draw() {
+    const s = stages[stIdx];
+    const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+    grad.addColorStop(0, s.sky[0]); grad.addColorStop(1, s.sky[1]);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, c.width, c.height);
+
+    // Decorative clouds / stars
+    ctx.fillStyle = stIdx === 1 ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.45)';
+    for (let i = 0; i < 6; i++) {
+      const cx = ((i * 210 - camX * 0.25) % 800 + 800) % 800 - 80;
+      ctx.beginPath(); ctx.arc(cx, 54 + (i % 3) * 28, stIdx === 1 ? 3 : 22, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.save();
+    ctx.translate(-camX, 0);
+
+    // Platforms
+    plats.forEach(pl => {
+      ctx.fillStyle = pl.c;
+      ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
+      ctx.fillRect(pl.x, pl.y, pl.w, 4);
+      if (pl.goal) {
+        const gx = pl.x + pl.w / 2;
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(gx - 2, pl.y - 52, 4, 52);
+        ctx.fillStyle = stIdx === 2 ? '#fde047' : '#ef4444';
+        ctx.beginPath(); ctx.moveTo(gx + 2, pl.y - 52); ctx.lineTo(gx + 34, pl.y - 40); ctx.lineTo(gx + 2, pl.y - 28); ctx.fill();
+        if (stIdx === 2) {
+          ctx.font = '24px sans-serif';
+          ctx.fillText('🏆', gx - 12, pl.y - 56);
+        }
+      }
+    });
+
+    // Lasers
+    lasers.forEach(l => {
+      ctx.fillStyle = Math.sin(animT * 0.25) > 0 ? '#ef4444' : '#fb7185';
+      ctx.fillRect(l.x, l.y, l.w, l.h);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(l.x + 3, l.y + 3, l.w - 6, l.h - 6);
+    });
+
+    // Gems
+    gems.forEach(g => {
+      if (g.got) return;
+      const bob = Math.sin(animT * 0.1 + g.x) * 4;
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(g.x, g.y - 10 + bob); ctx.lineTo(g.x + 9, g.y + bob);
+      ctx.lineTo(g.x, g.y + 10 + bob); ctx.lineTo(g.x - 9, g.y + bob);
+      ctx.closePath(); ctx.fill();
+    });
+
+    sparks.forEach(sp => {
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(sp.x, sp.y, 4, 4);
+    });
+
+    drawAvatar(p.x, p.y);
+    ctx.restore();
+
+    if (bannerT > 0) {
+      ctx.fillStyle = 'rgba(15,23,42,0.75)';
+      ctx.fillRect(160, 18, 320, 34);
+      ctx.fillStyle = '#fde047'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(s.name, 320, 40);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  function loop(now) {
+    if (!run) return;
+    const dt = lastTs ? Math.min(2, (now - lastTs) / 16.6667) : 1;
+    lastTs = now;
+    update(dt);
+    draw();
+    if (run) requestAnimationFrame(loop);
+  }
+
+  startBtn.onclick = () => {
+    retries = 0; totalGems = 0;
+    retryUi.textContent = '재도전 0';
+    gemUi.textContent = '💎 0';
+    loadStage(0);
+    ov.style.display = 'none';
+    run = true; lastTs = 0;
+    requestAnimationFrame(loop);
+  };
+  loadStage(0);
+  draw();
+})();
+</script>
+</body>
+</html>

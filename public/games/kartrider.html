@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>카트라이더 - 그랑프리 챔피언십</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #0d0d19; color: #f7f5ff;
+    font-family: 'Noto Sans KR', -apple-system, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100vh; overflow: hidden;
+  }
+  .hud {
+    width: min(94vw, 560px); display: flex; justify-content: space-between;
+    background: #151526; border: 1px solid #2a2940; border-radius: 10px;
+    padding: 8px 14px; margin-bottom: 8px; font-size: 13px; font-weight: 700;
+  }
+  .stage { position: relative; width: min(94vw, 560px); height: min(74vh, 410px); }
+  canvas { width: 100%; height: 100%; display: block; border-radius: 12px; border: 2px solid #ad97ff; }
+  .banner {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.9); border: 1px solid #b5fa78; color: #b5fa78;
+    padding: 5px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700; pointer-events: none;
+  }
+  .overlay {
+    position: absolute; inset: 0; border-radius: 12px;
+    background: rgba(13, 13, 25, 0.92); backdrop-filter: blur(4px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; gap: 12px; z-index: 4;
+  }
+  .overlay.hidden { display: none; }
+  h1 { font-size: 24px; color: #b5fa78; font-weight: 900; }
+  p { font-size: 13.5px; color: #b8b6cd; max-width: 350px; line-height: 1.5; }
+  button {
+    background: #b5fa78; color: #192310; border: none; padding: 11px 24px;
+    border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+  <div class="hud">
+    <div>🏆 <span id="cup" style="color:#ad97ff;">예선 (빌리지)</span></div>
+    <div>🏁 바퀴: <span id="lap" style="color:#b5fa78;">1 / 2</span></div>
+    <div>⚡ 부스터: <span id="nitro" style="color:#38bdf8;">50%</span></div>
+    <div>⏱️ <span id="tm" style="color:#fde047;">0.0s</span></div>
+  </div>
+  <div class="stage">
+    <canvas id="c" width="560" height="410"></canvas>
+    <div class="banner" id="banner">1단계: 빌리지 서킷 2바퀴 연습 레이스!</div>
+    <div class="overlay" id="ov">
+      <h1>🏎️ 카트 그랑프리 챔피언십</h1>
+      <p>라이벌 배찌를 꺾고 <b>예선 → 사막 서킷 → 별빛 결승</b>까지 3개의 컵을 정복하세요!<br>▲▼◀▶ 방향키로 부드럽게 운전하고, <b>스페이스바</b>로 부스터를 씁니다.</p>
+      <div id="res" style="display:none; color:#b5fa78; font-weight:800;"></div>
+      <button id="btn">챔피언십 출발!</button>
+    </div>
+  </div>
+<script>
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const ov = document.getElementById('ov'), btn = document.getElementById('btn'), banner = document.getElementById('banner');
+const cupEl = document.getElementById('cup'), lapEl = document.getElementById('lap'), nitroEl = document.getElementById('nitro'), tmEl = document.getElementById('tm'), resEl = document.getElementById('res');
+const cups = [
+  { name: '예선 (빌리지)', grass: '#15803d', road: '#334155', laps: 2, rivalSp: 0.011, desc: '1단계: 빌리지 서킷 2바퀴를 완주하세요!' },
+  { name: '준결승 (사막)', grass: '#b45309', road: '#451a03', laps: 2, rivalSp: 0.014, desc: '2단계: 사막 서킷! 코너에서 부스터를 모아보세요!' },
+  { name: '결승 (별빛)', grass: '#1e1b4b', road: '#0f172a', laps: 3, rivalSp: 0.016, desc: '최종 결승전: 별빛 트랙 3바퀴를 달려 챔피언이 되세요!' }
+];
+let stage = 0, keys = {}, run = false, startTs = 0, lastTs = 0, car = {}, rival = {}, boostTimer = 0;
+
+function loadCup(idx) {
+  stage = idx;
+  const cup = cups[stage];
+  car = { x: 280, y: 332, a: 0, sp: 0, nitro: 50, lap: 1, cp: false };
+  rival = { t: Math.PI / 2, sp: cup.rivalSp };
+  boostTimer = 0;
+  cupEl.textContent = cup.name;
+  lapEl.textContent = `1 / ${cup.laps}`;
+  nitroEl.textContent = '50%';
+  banner.textContent = cup.desc;
+}
+function onTrack(x, y) {
+  const dist = Math.hypot((x - 280)/215, (y - 205)/145);
+  return dist > 0.5 && dist < 1.12;
+}
+function drawKart(x, y, a, bodyCol, helmetCol) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  if (boostTimer > 0 && bodyCol === '#b5fa78') {
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(-26, -5, 14, 10);
+  }
+  ctx.fillStyle = bodyCol; ctx.fillRect(-15, -10, 30, 20);
+  ctx.fillStyle = '#0f172a'; ctx.fillRect(-10, -13, 7, 4); ctx.fillRect(5, -13, 7, 4); ctx.fillRect(-10, 9, 7, 4); ctx.fillRect(5, 9, 7, 4);
+  // Driver head & visor!
+  ctx.fillStyle = helmetCol; ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#0f172a'; ctx.fillRect(2, -4, 4, 8);
+  ctx.restore();
+}
+function loop(now) {
+  if (!run) return;
+  const dt = lastTs ? Math.min(2, (now - lastTs) / 16.6667) : 1;
+  lastTs = now;
+  const elapsed = (Date.now() - startTs) / 1000;
+  tmEl.textContent = elapsed.toFixed(1) + 's';
+
+  const cup = cups[stage];
+  const maxSp = boostTimer > 0 ? 4.4 : (onTrack(car.x, car.y) ? 2.9 : 1.7);
+  if (keys['ArrowUp'] || keys['w']) car.sp = Math.min(maxSp, car.sp + 0.11 * dt);
+  else if (keys['ArrowDown'] || keys['s']) car.sp = Math.max(-1.6, car.sp - 0.12 * dt);
+  else car.sp *= Math.pow(0.95, dt);
+
+  if (keys['ArrowLeft'] || keys['a']) { car.a -= 0.042 * dt; car.nitro = Math.min(100, car.nitro + 0.25 * dt); }
+  if (keys['ArrowRight'] || keys['d']) { car.a += 0.042 * dt; car.nitro = Math.min(100, car.nitro + 0.25 * dt); }
+  if (boostTimer > 0) boostTimer -= dt;
+  else car.nitro = Math.min(100, car.nitro + 0.12 * dt);
+  nitroEl.textContent = Math.floor(car.nitro) + '%';
+
+  car.x = Math.max(22, Math.min(538, car.x + Math.cos(car.a) * car.sp * dt));
+  car.y = Math.max(22, Math.min(388, car.y + Math.sin(car.a) * car.sp * dt));
+
+  if (car.y < 140 && Math.abs(car.x - 280) < 100) car.cp = true;
+  if (car.cp && car.y > 260 && car.x > 265 && car.x < 330) {
+    car.cp = false; car.lap++;
+    if (car.lap > cup.laps) {
+      if (stage + 1 < cups.length) {
+        loadCup(stage + 1);
+      } else {
+        run = false;
+        resEl.style.display = 'block';
+        resEl.textContent = `🏆 그랑프리 전 컵 우승 완료! 총 기록: ${elapsed.toFixed(1)}초`;
+        btn.textContent = '다시 우승 도전!';
+        ov.classList.remove('hidden');
+        return;
+      }
+    } else {
+      lapEl.textContent = `${car.lap} / ${cup.laps}`;
+    }
+  }
+
+  rival.t -= rival.sp * dt;
+  const rx = 280 + Math.cos(rival.t) * 168, ry = 205 + Math.sin(rival.t) * 112;
+
+  ctx.fillStyle = cup.grass; ctx.fillRect(0, 0, 560, 410);
+  ctx.strokeStyle = cup.road; ctx.lineWidth = 88;
+  ctx.beginPath(); ctx.ellipse(280, 205, 172, 115, 0, 0, Math.PI*2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.setLineDash([12, 12]);
+  ctx.beginPath(); ctx.ellipse(280, 205, 172, 115, 0, 0, Math.PI*2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#fff' : '#0f172a';
+    ctx.fillRect(276, 280 + i * 14, 12, 14);
+  }
+  drawKart(rx, ry, rival.t - Math.PI/2, '#f43f5e', '#fde68a');
+  drawKart(car.x, car.y, car.a, '#b5fa78', '#ad97ff');
+
+  requestAnimationFrame(loop);
+}
+window.addEventListener('keydown', e => {
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+  keys[e.key] = true;
+  if (e.key === ' ' && run && car.nitro >= 40) { car.nitro -= 40; boostTimer = 60; }
+});
+window.addEventListener('keyup', e => { keys[e.key] = false; });
+btn.addEventListener('click', () => { loadCup(0); ov.classList.add('hidden'); run = true; startTs = Date.now(); lastTs = 0; requestAnimationFrame(loop); });
+</script>
+</body>
+</html>

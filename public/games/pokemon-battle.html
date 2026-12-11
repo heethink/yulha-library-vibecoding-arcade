@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>몬스터 배틀 챔피언</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#1e3a8a,#0f172a);font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;padding:12px}
+  .arena{width:100%;max-width:580px;background:#f8fafc;color:#0f172a;border-radius:22px;padding:16px;border:4px solid #fbbf24;box-shadow:0 20px 44px rgba(0,0,0,0.45)}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .stage-pill{background:#eff6ff;color:#1d4ed8;border:1.5px solid #93c5fd;padding:5px 12px;border-radius:999px;font-weight:900;font-size:12.5px}
+  .badge-pill{background:#fef3c7;color:#92400e;border:1.5px solid #fcd34d;padding:5px 12px;border-radius:999px;font-weight:800;font-size:12.5px}
+  .stage{background:linear-gradient(180deg,#bae6fd 0%,#dcfce7 65%,#bbf7d0 100%);border-radius:16px;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px;border:2px solid #cbd5e1;position:relative;overflow:hidden}
+  .card{background:rgba(255,255,255,0.92);border-radius:14px;padding:12px;text-align:center;box-shadow:0 6px 14px rgba(15,23,42,0.08);transition:transform 0.2s}
+  .card.hit{animation:shake 0.3s}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .sprite-box{height:84px;display:flex;align-items:center;justify-content:center}
+  .hpwrap{background:#e2e8f0;height:11px;border-radius:999px;overflow:hidden;margin:6px 0}
+  .hp{height:100%;background:#22c55e;transition:width 0.35s}
+  .name{font-weight:900;font-size:15px}
+  .sub{font-size:12px;color:#475569;font-weight:700}
+  .story{margin:10px 0 8px;background:#fef9c3;border:1.5px solid #fde047;border-radius:12px;padding:8px 12px;font-size:12.5px;font-weight:700;color:#713f12}
+  .log{background:#0f172a;color:#e2e8f0;border-radius:12px;padding:10px 12px;min-height:48px;margin-bottom:10px;font-size:13.5px;line-height:1.45}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  button{padding:11px;border-radius:12px;border:none;font-weight:900;font-size:14px;cursor:pointer;color:#fff;transition:transform 0.1s}
+  button:active{transform:scale(0.97)}
+  button:disabled{opacity:0.45;cursor:not-allowed}
+  .b1{background:#f59e0b}.b2{background:#ef4444}.b3{background:#22c55e}.b4{background:#6366f1}
+  .next{margin-top:8px;width:100%;background:linear-gradient(135deg,#0284c7,#4f46e5);padding:12px}
+</style>
+</head>
+<body>
+<div class="arena">
+  <div class="top">
+    <span class="stage-pill" id="stageUi">BATTLE 1/3 · 풀숲 야생전</span>
+    <span class="badge-pill" id="badgeUi">🏆 배지 0/3</span>
+  </div>
+  <div class="stage">
+    <div class="card" id="pCard">
+      <div class="sprite-box" id="pSprite"></div>
+      <div class="name">트레이너 민수 &amp; 번개냥</div>
+      <div class="hpwrap"><div class="hp" id="php" style="width:100%"></div></div>
+      <div class="sub" id="phpt">HP 120 / 120</div>
+    </div>
+    <div class="card" id="eCard">
+      <div class="sprite-box" id="eSprite"></div>
+      <div class="name" id="ename">리프코</div>
+      <div class="hpwrap"><div class="hp" id="ehp" style="width:100%"></div></div>
+      <div class="sub" id="ehpt">HP 90 / 90</div>
+    </div>
+  </div>
+  <div class="story" id="storyUi">📖 이야기: 율하 체육관에 도전하기 전, 숲속에서 만난 몬스터와 첫 실전을 치릅니다!</div>
+  <div class="log" id="log">야생 리프코가 나타났다! 어떤 기술을 쓸까요?</div>
+  <div class="btns" id="moveBtns">
+    <button class="b1" data-m="0">⚡ 스파크 펀치</button>
+    <button class="b2" data-m="1">🔥 번개 불꽃</button>
+    <button class="b3" data-m="2">💚 숲의 열매 (회복)</button>
+    <button class="b4" data-m="3">🛡️ 방어 태세</button>
+  </div>
+  <button class="next" id="nextBtn" style="display:none">다음 스테이지로 이동 ▶</button>
+</div>
+<script>
+(() => {
+  let ac;
+  function tone(f, d = 0.1, type = 'triangle', v = 0.1) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(v, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d);
+      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+    } catch {}
+  }
+
+  function svgPlayer() {
+    return `<svg width="88" height="78" viewBox="0 0 88 78">
+      <circle cx="44" cy="46" r="22" fill="#facc15" stroke="#ca8a04" stroke-width="2.5"/>
+      <polygon points="27,32 22,12 37,25" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
+      <polygon points="61,32 66,12 51,25" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
+      <polygon points="24,18 22,12 30,17" fill="#0f172a"/>
+      <polygon points="64,18 66,12 58,17" fill="#0f172a"/>
+      <circle cx="36" cy="43" r="3.5" fill="#0f172a"/><circle cx="52" cy="43" r="3.5" fill="#0f172a"/>
+      <circle cx="37" cy="42" r="1.2" fill="#fff"/><circle cx="53" cy="42" r="1.2" fill="#fff"/>
+      <circle cx="30" cy="50" r="4" fill="#fb7185"/><circle cx="58" cy="50" r="4" fill="#fb7185"/>
+      <path d="M39 53 Q44 58 49 53" stroke="#0f172a" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <polygon points="65,48 79,34 73,46 82,46 68,62" fill="#fef08a" stroke="#eab308" stroke-width="1.5"/>
+    </svg>`;
+  }
+
+  function svgEnemy(kind) {
+    if (kind === 0) {
+      return `<svg width="88" height="78" viewBox="0 0 88 78">
+        <ellipse cx="44" cy="50" rx="22" ry="18" fill="#4ade80" stroke="#15803d" stroke-width="2.5"/>
+        <path d="M44 32 Q58 10 66 24 Q54 34 44 32" fill="#22c55e" stroke="#15803d" stroke-width="2"/>
+        <circle cx="36" cy="46" r="3.5" fill="#0f172a"/><circle cx="52" cy="46" r="3.5" fill="#0f172a"/>
+        <path d="M39 56 Q44 60 49 56" stroke="#14532d" stroke-width="2" fill="none"/>
+      </svg>`;
+    }
+    if (kind === 1) {
+      return `<svg width="88" height="78" viewBox="0 0 88 78">
+        <circle cx="44" cy="48" r="22" fill="#60a5fa" stroke="#1d4ed8" stroke-width="2.5"/>
+        <path d="M24 38 Q44 22 64 38" fill="#3b82f6" stroke="#1d4ed8" stroke-width="2"/>
+        <circle cx="35" cy="46" r="3.5" fill="#0f172a"/><circle cx="53" cy="46" r="3.5" fill="#0f172a"/>
+        <path d="M38 56 L50 56" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>`;
+    }
+    return `<svg width="92" height="78" viewBox="0 0 92 78">
+      <polygon points="14,44 28,26 30,52" fill="#f97316"/>
+      <polygon points="78,44 64,26 62,52" fill="#f97316"/>
+      <circle cx="46" cy="46" r="23" fill="#ef4444" stroke="#991b1b" stroke-width="2.5"/>
+      <polygon points="35,24 41,14 46,23 51,14 57,24" fill="#fbbf24" stroke="#b45309" stroke-width="1.5"/>
+      <circle cx="38" cy="44" r="3.6" fill="#fef08a"/><circle cx="54" cy="44" r="3.6" fill="#fef08a"/>
+      <circle cx="38" cy="44" r="1.6" fill="#0f172a"/><circle cx="54" cy="44" r="1.6" fill="#0f172a"/>
+      <path d="M37 56 Q46 61 55 56" stroke="#450a0a" stroke-width="2.4" fill="none"/>
+    </svg>`;
+  }
+
+  const battles = [
+    {
+      title: 'BATTLE 1/3 · 풀숲 야생전',
+      story: '📖 이야기: 율하 체육관으로 가는 숲길! 풀숲에서 리프코가 나타났습니다.',
+      name: '야생 리프코', maxHp: 90, atkMin: 11, atkMax: 16, skill: '나뭇잎 회오리', kind: 0
+    },
+    {
+      title: 'BATTLE 2/3 · 라이벌 대결',
+      story: '📖 이야기: 도서관 친구 지훈이가 물 속성 몬스터 아쿠아링으로 도전을 걸어왔습니다!',
+      name: '지훈의 아쿠아링', maxHp: 115, atkMin: 14, atkMax: 20, skill: '물대포 웨이브', kind: 1
+    },
+    {
+      title: 'BATTLE 3/3 · 체육관 관장 결승',
+      story: '📖 최종 결전! 율하 체육관 관장의 왕관 드래곤 플레어킹을 이기면 챔피언이 됩니다!',
+      name: '관장의 플레어킹', maxHp: 145, atkMin: 16, atkMax: 23, skill: '드래곤 브레스', kind: 2
+    }
+  ];
+
+  const php = document.getElementById('php'), ehp = document.getElementById('ehp');
+  const phpt = document.getElementById('phpt'), ehpt = document.getElementById('ehpt');
+  const ename = document.getElementById('ename'), log = document.getElementById('log');
+  const stageUi = document.getElementById('stageUi'), badgeUi = document.getElementById('badgeUi');
+  const storyUi = document.getElementById('storyUi'), nextBtn = document.getElementById('nextBtn');
+  const pCard = document.getElementById('pCard'), eCard = document.getElementById('eCard');
+  const btns = [...document.querySelectorAll('#moveBtns button')];
+
+  document.getElementById('pSprite').innerHTML = svgPlayer();
+
+  let stIdx = 0, pMax = 120, p = 120, e = 90, eMax = 90, guard = false, busy = false, badges = 0;
+
+  function loadBattle(i) {
+    stIdx = i;
+    const b = battles[stIdx];
+    pMax = 120 + stIdx * 10;
+    p = pMax;
+    eMax = b.maxHp;
+    e = eMax;
+    guard = false; busy = false;
+    stageUi.textContent = b.title;
+    storyUi.textContent = b.story;
+    ename.textContent = b.name;
+    document.getElementById('eSprite').innerHTML = svgEnemy(b.kind);
+    log.textContent = `${b.name}와(과)의 배틀이 시작되었다!`;
+    nextBtn.style.display = 'none';
+    btns.forEach(bt => { bt.disabled = false; });
+    sync();
+  }
+
+  function colorBar(el, cur, mx) {
+    const pct = Math.max(0, (cur / mx) * 100);
+    el.style.width = pct + '%';
+    el.style.background = pct > 50 ? '#22c55e' : pct > 25 ? '#eab308' : '#ef4444';
+  }
+
+  function sync() {
+    colorBar(php, p, pMax);
+    colorBar(ehp, e, eMax);
+    phpt.textContent = `HP ${p} / ${pMax}`;
+    ehpt.textContent = `HP ${e} / ${eMax}`;
+    badgeUi.textContent = `🏆 배지 ${badges}/3`;
+  }
+
+  function shake(el) {
+    el.classList.remove('hit');
+    void el.offsetWidth;
+    el.classList.add('hit');
+  }
+
+  function turn(idx) {
+    if (busy || e <= 0 || p <= 0) return;
+    busy = true;
+    btns.forEach(bt => { bt.disabled = true; });
+    guard = false;
+
+    if (idx === 0) {
+      const dmg = 22 + Math.floor(Math.random() * 8);
+      e = Math.max(0, e - dmg);
+      shake(eCard); tone(620, 0.1, 'square', 0.08);
+      log.textContent = `⚡ 번개냥의 스파크 펀치! ${dmg} 데미지를 입혔다!`;
+    } else if (idx === 1) {
+      const dmg = 30 + Math.floor(Math.random() * 12);
+      e = Math.max(0, e - dmg);
+      shake(eCard); tone(500, 0.14, 'sawtooth', 0.08);
+      log.textContent = `🔥 번개 불꽃 폭발! 효과는 굉장했다! (${dmg} 데미지)`;
+    } else if (idx === 2) {
+      const heal = 28;
+      p = Math.min(pMax, p + heal);
+      tone(740, 0.12, 'sine', 0.1);
+      log.textContent = `💚 숲의 열매를 먹어 HP를 ${heal} 회복했다!`;
+    } else {
+      guard = true;
+      tone(340, 0.1, 'triangle', 0.09);
+      log.textContent = `🛡️ 방어 태세를 갖춰 다음 공격 피해가 절반으로 줄어든다!`;
+    }
+    sync();
+
+    if (e <= 0) {
+      badges = stIdx + 1;
+      sync();
+      tone(880, 0.2, 'triangle', 0.12);
+      if (stIdx < battles.length - 1) {
+        log.textContent = `🎉 승리! ${battles[stIdx].name}를 물리치고 배지를 얻었다!`;
+        nextBtn.textContent = `다음 배틀로 이동 (${stIdx + 2}/3) ▶`;
+      } else {
+        log.textContent = `👑 대승리! 율하 체육관 관장을 이기고 챔피언에 등극했습니다!`;
+        nextBtn.textContent = '처음부터 다시 도전하기 ↻';
+      }
+      nextBtn.style.display = 'block';
+      return;
+    }
+
+    setTimeout(() => {
+      const b = battles[stIdx];
+      let edmg = b.atkMin + Math.floor(Math.random() * (b.atkMax - b.atkMin + 1));
+      if (guard) edmg = Math.max(4, Math.floor(edmg / 2));
+      p = Math.max(0, p - edmg);
+      shake(pCard); tone(200, 0.12, 'sawtooth', 0.08);
+      log.textContent += ` / 적의 ${b.skill}! ${edmg} 데미지!`;
+      sync();
+      if (p <= 0) {
+        log.textContent = '😵 아쉽다! 번개냥이 지쳐버렸어요. 다시 도전해볼까요?';
+        nextBtn.textContent = '현재 배틀 다시 도전 ↻';
+        nextBtn.style.display = 'block';
+      } else {
+        busy = false;
+        btns.forEach(bt => { bt.disabled = false; });
+      }
+    }, 650);
+  }
+
+  btns.forEach(bt => { bt.onclick = () => turn(Number(bt.dataset.m)); });
+  nextBtn.onclick = () => {
+    if (p <= 0) {
+      loadBattle(stIdx);
+    } else if (stIdx < battles.length - 1) {
+      loadBattle(stIdx + 1);
+    } else {
+      badges = 0;
+      loadBattle(0);
+    }
+  };
+
+  loadBattle(0);
+})();
+</script>
+</body>
+</html>

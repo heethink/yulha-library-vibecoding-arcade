@@ -1,0 +1,894 @@
+(() => {
+  const LOCAL_KEY = 'yulha_vibecoding_games_v2';
+  const STEPS_KEY = 'yulha_vibecoding_steps_v1';
+  const THEME_KEY = 'yulha_theme_v1';
+
+  const EXAMPLE_ART = {
+    'sample-cosmic-shooter': `
+      <svg viewBox="0 0 360 162" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="360" height="162" fill="#211638"/>
+        <circle cx="180" cy="81" r="56" fill="#2c1d4c"/>
+        <circle cx="180" cy="81" r="78" stroke="#45326d" stroke-dasharray="4 4"/>
+        <text x="58" y="64" fill="#b5fa78" font-family="Space Mono, monospace" font-size="14">+</text>
+        <text x="292" y="54" fill="#ad97ff" font-family="Space Mono, monospace" font-size="14">+</text>
+        <text x="278" y="106" fill="#ad97ff" font-family="Space Mono, monospace" font-size="10">+</text>
+        <!-- Pixel invaders -->
+        <rect x="96" y="72" width="16" height="10" fill="#ad97ff"/>
+        <rect x="92" y="76" width="24" height="6" fill="#ad97ff"/>
+        <rect x="99" y="74" width="3" height="3" fill="#211638"/>
+        <rect x="106" y="74" width="3" height="3" fill="#211638"/>
+        <rect x="246" y="72" width="16" height="10" fill="#ad97ff"/>
+        <rect x="242" y="76" width="24" height="6" fill="#ad97ff"/>
+        <rect x="249" y="74" width="3" height="3" fill="#211638"/>
+        <rect x="256" y="74" width="3" height="3" fill="#211638"/>
+        <!-- Center ship -->
+        <rect x="176" y="44" width="8" height="12" fill="#f7f5ff"/>
+        <rect x="168" y="56" width="24" height="16" fill="#f7f5ff"/>
+        <rect x="158" y="68" width="44" height="14" fill="#ad97ff"/>
+        <rect x="174" y="82" width="12" height="10" fill="#b5fa78"/>
+        <rect x="178" y="92" width="4" height="8" fill="#f472b6"/>
+      </svg>
+    `,
+    'sample-mint-jump': `
+      <svg viewBox="0 0 360 162" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="360" height="162" fill="#13251f"/>
+        <rect x="0" y="114" width="108" height="48" fill="#183329"/>
+        <rect x="108" y="96" width="120" height="66" fill="#1b3a2e"/>
+        <rect x="228" y="110" width="132" height="52" fill="#183329"/>
+        <rect x="38" y="128" width="56" height="8" fill="#b5fa78"/>
+        <rect x="150" y="92" width="58" height="10" fill="#b5fa78"/>
+        <rect x="150" y="102" width="58" height="4" fill="#5da65e"/>
+        <rect x="262" y="76" width="66" height="9" fill="#b5fa78"/>
+        <rect x="262" y="85" width="66" height="4" fill="#5da65e"/>
+        <!-- Jump arc -->
+        <path d="M68 122 C100 60, 140 58, 166 72" stroke="#5da65e" stroke-dasharray="4 4" stroke-width="1.5"/>
+        <path d="M196 68 C228 42, 260 44, 286 68" stroke="#5da65e" stroke-dasharray="4 4" stroke-width="1.5"/>
+        <text x="116" y="54" fill="#b5fa78" font-family="Space Mono, monospace" font-size="14">+</text>
+        <text x="234" y="34" fill="#b5fa78" font-family="Space Mono, monospace" font-size="14">+</text>
+        <!-- Pixel jumper -->
+        <rect x="169" y="42" width="20" height="12" fill="#b5fa78"/>
+        <rect x="164" y="54" width="30" height="18" fill="#b5fa78"/>
+        <rect x="171" y="59" width="4" height="4" fill="#13251f"/>
+        <rect x="183" y="59" width="4" height="4" fill="#13251f"/>
+        <rect x="168" y="72" width="8" height="12" fill="#b5fa78"/>
+        <rect x="182" y="72" width="8" height="12" fill="#b5fa78"/>
+      </svg>
+    `,
+    'sample-neon-maze': `
+      <svg viewBox="0 0 360 162" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="360" height="162" fill="#231227"/>
+        <g stroke="#e879c5" stroke-width="4" stroke-linecap="square" opacity="0.9">
+          <path d="M48 20H312V140H192"/>
+          <path d="M48 20V140H148"/>
+          <path d="M96 20V104H148V56H246V104H200"/>
+          <path d="M196 20V56"/>
+          <path d="M276 56V140"/>
+          <path d="M148 104V140"/>
+        </g>
+        <g stroke="#f9a8d4" stroke-width="1.5" opacity="0.5">
+          <path d="M48 20H312V140H192"/>
+          <path d="M48 20V140H148"/>
+        </g>
+        <rect x="67" y="52" width="10" height="10" transform="rotate(45 72 57)" fill="#f9a8d4"/>
+        <rect x="169" y="128" width="10" height="10" transform="rotate(45 174 133)" fill="#f9a8d4"/>
+        <text x="29" y="102" fill="#f9a8d4" font-family="Space Mono, monospace" font-size="13">+</text>
+        <text x="322" y="88" fill="#f9a8d4" font-family="Space Mono, monospace" font-size="12">+</text>
+      </svg>
+    `
+  };
+
+  const RESOURCE_FILES = {
+    starter: {
+      filename: 'minigame-starter.html',
+      mime: 'text/html;charset=utf-8',
+      content: `<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>나만의 미니게임 스타터</title>
+  <style>
+    body { margin: 0; background: #0d0d19; color: #f7f5ff; font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; }
+    .box { background: #151526; border: 1px solid #2a2940; border-radius: 14px; padding: 28px; text-align: center; width: 340px; }
+    .score { font-size: 40px; font-weight: 900; color: #b5fa78; margin: 14px 0; }
+    button { background: #b5fa78; color: #192310; border: none; padding: 12px 24px; border-radius: 8px; font-size: 16px; font-weight: 800; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>별빛 클릭 게임</h1>
+    <p>남은 시간: <b id="time">15</b>초</p>
+    <div class="score" id="score">0</div>
+    <button id="btn">클릭해서 점수 올리기!</button>
+  </div>
+  <script>
+    let score = 0, time = 15, timer = null;
+    const scoreEl = document.getElementById('score');
+    const timeEl = document.getElementById('time');
+    const btn = document.getElementById('btn');
+    btn.addEventListener('click', () => {
+      if (!timer) {
+        timer = setInterval(() => {
+          time--;
+          timeEl.textContent = time;
+          if (time <= 0) {
+            clearInterval(timer);
+            btn.disabled = true;
+            btn.textContent = '게임 종료! (' + score + '점)';
+          }
+        }, 1000);
+      }
+      if (time > 0) { score++; scoreEl.textContent = score; }
+    });
+  </script>
+</body>
+</html>`
+    },
+    prompts: {
+      filename: 'vibecoding-prompt-guide.txt',
+      mime: 'text/plain;charset=utf-8',
+      content: `[김해 율하도서관 · 나만의 미니 게임 만들기]
+바이브 코딩 프롬프트 가이드
+
+1. 첫 버전 주문서 공식
+- 장르: (예: 슈팅 / 점프 액션 / 미로 퍼즐)
+- 조작법: (예: 방향키 이동, 스페이스바 점프/발사)
+- 점수 및 승패 규칙: (예: 별 먹으면 +10점, 목숨 3개, 제한시간)
+- 분위기: (예: 네온 아케이드 스타일)
+- 요청: "HTML/CSS/JavaScript 단일 HTML 파일 하나로 만들어 주고, 시작 화면·점수판·다시하기 버튼을 넣어 줘."
+
+2. 2차시 업그레이드 주문 문장
+- 효과음: "외부 mp3 파일 없이 Web Audio API로 점프, 점수, 게임오버 효과음을 넣어 줘."
+- 타격감: "부딪히면 화면이 잠깐 흔들리고, 최고 점수 달성 시 폭죽 효과를 넣어 줘."
+- 오류 수정: "다시하기를 눌렀을 때 이전 장애물과 점수가 완전히 초기화되게 고쳐 줘."`
+    },
+    checklist: {
+      filename: 'game-share-checklist.txt',
+      mime: 'text/plain;charset=utf-8',
+      content: `[김해 율하도서관 · 작품 공유 체크리스트]
+
+[ ] 1. 시작 화면에 게임 제목과 간단한 조작 설명이 보이나요?
+[ ] 2. 키보드(방향키/스페이스바) 또는 마우스가 어색함 없이 잘 움직이나요?
+[ ] 3. 점수가 오르거나 목숨이 줄어드는 규칙이 잘 작동하나요?
+[ ] 4. 게임 오버 후 '다시하기'를 눌렀을 때 점수·시간·위치가 깔끔하게 초기화되나요?
+[ ] 5. 화면이 한눈에 들어오고 방향키를 눌러도 브라우저가 위아래로 흔들리지 않나요?
+[ ] 6. 작품 올리기에서 제목, 내 이름, 조작법 설명을 빠짐없이 적었나요?`
+    }
+  };
+
+  const ICONS = {
+    play: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+    heart: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
+    comment: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
+  };
+
+  const state = {
+    games: [],
+    serverMode: false,
+    currentGameId: null,
+    submitMode: 'html',
+    pendingThumbnail: ''
+  };
+
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+  }
+
+  function injectStorageShim(rawHtml) {
+    const shim = `<script>(function(){try{var t=window.localStorage;t.getItem('__test');}catch(e){var mem=function(){var d={};return{getItem:function(k){return k in d?d[k]:null;},setItem:function(k,v){d[k]=String(v);},removeItem:function(k){delete d[k];},clear:function(){d={};}};};try{Object.defineProperty(window,'localStorage',{value:mem(),configurable:true});}catch(_){}try{Object.defineProperty(window,'sessionStorage',{value:mem(),configurable:true});}catch(_){}}})();<\/script>`;
+    if (/<head[^>]*>/i.test(rawHtml)) {
+      return rawHtml.replace(/<head[^>]*>/i, (m) => m + shim);
+    }
+    return shim + rawHtml;
+  }
+
+  function compressThumbnailFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('이미지 파일을 읽지 못했습니다.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('올바른 이미지 파일이 아닙니다.'));
+        img.onload = () => {
+          const maxW = 720;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function loadLocalGames() {
+    try {
+      const saved = localStorage.getItem(LOCAL_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    const initial = (window.SAMPLE_GAMES || []).map((g) => ({ ...g }));
+    saveLocalGames(initial);
+    return initial;
+  }
+
+  function saveLocalGames(games) {
+    try {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(games));
+    } catch {}
+  }
+
+  async function apiRequest(url, options = {}) {
+    const res = await fetch(url, {
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+      ...options
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || '요청 처리에 실패했습니다.');
+    }
+    return data;
+  }
+
+  async function fetchGames(silent = false) {
+    try {
+      const gamesData = await apiRequest('/api/games');
+      state.serverMode = true;
+      state.games = gamesData.games || [];
+    } catch {
+      state.serverMode = false;
+      state.games = loadLocalGames();
+      if (!silent) showToast('서버 미연결 상태라 현재 브라우저에만 저장됩니다.');
+    }
+    renderShowcase();
+  }
+
+  function buildStudentPreview(game) {
+    let mediaHtml = '';
+    if (game.thumbnail) {
+      mediaHtml = `<img class="preview-img" src="${escapeHtml(game.thumbnail)}" alt="${escapeHtml(game.title)} 대표 이미지" loading="lazy" />`;
+    } else if (game.type !== 'url' && game.htmlCode) {
+      mediaHtml = `<iframe class="preview-frame" data-preview-id="${escapeHtml(game.id)}" title="${escapeHtml(game.title)} 미리보기" sandbox="allow-scripts" tabindex="-1" loading="lazy"></iframe>`;
+    } else {
+      mediaHtml = `
+        <div class="preview-url-cover">
+          <strong>${escapeHtml(game.title)}</strong>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="card-preview" data-play="${escapeHtml(game.id)}">
+        ${mediaHtml}
+        <div class="preview-badges">
+          <span class="tag tag-student">${escapeHtml(game.grade || '학생 작품')}</span>
+        </div>
+        <div class="preview-hover">
+          <span class="play-pill">${ICONS.play} 플레이하기</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildExampleCard(game) {
+    const svgArt = EXAMPLE_ART[game.id];
+    const eng = game.englishTag || 'MINI GAME';
+    let visualHtml = '';
+    if (svgArt) {
+      visualHtml = svgArt;
+    } else if (game.url && game.url.startsWith('/games/')) {
+      visualHtml = `<iframe class="preview-frame" src="${escapeHtml(game.url)}" title="${escapeHtml(game.title)} 미리보기" sandbox="allow-scripts" tabindex="-1" loading="lazy"></iframe>`;
+    } else {
+      visualHtml = `<div class="preview-url-cover"><strong>${escapeHtml(game.title)}</strong></div>`;
+    }
+    return `
+      <article class="game-card">
+        <div class="example-art" data-play="${escapeHtml(game.id)}">
+          ${visualHtml}
+          <span class="art-eng-tag">${escapeHtml(eng)}</span>
+        </div>
+        <div class="card-body">
+          <div>
+            <p class="card-author">${escapeHtml(game.author)}</p>
+            <h3 class="card-title">${escapeHtml(game.title)}</h3>
+          </div>
+          <p class="card-desc">${escapeHtml(game.description)}</p>
+          <div class="card-actions">
+            <button class="btn btn-purple btn-sm btn-play-full" data-play="${escapeHtml(game.id)}">▷ 플레이하기 →</button>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function hydratePreviewFrames(container) {
+    container.querySelectorAll('iframe[data-preview-id]').forEach((frame) => {
+      const game = state.games.find((g) => g.id === frame.dataset.previewId);
+      if (game && game.htmlCode) {
+        frame.srcdoc = injectStorageShim(game.htmlCode);
+      }
+    });
+  }
+
+  function renderShowcase() {
+    const studentGrid = $('#studentGamesGrid');
+    const studentEmpty = $('#studentEmptyBox');
+    const exampleGrid = $('#exampleGamesGrid');
+
+    const studentItems = state.games.filter((g) => !g.isSample);
+    const exampleItems = state.games
+      .filter((g) => g.isSample)
+      .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+
+    if (studentItems.length === 0) {
+      studentGrid.innerHTML = '';
+      studentGrid.classList.add('hidden');
+      studentEmpty.classList.remove('hidden');
+    } else {
+      studentEmpty.classList.add('hidden');
+      studentGrid.classList.remove('hidden');
+      studentGrid.innerHTML = studentItems.map((g) => {
+        const commentLen = Array.isArray(g.comments) ? g.comments.length : 0;
+        return `
+          <article class="game-card">
+            ${buildStudentPreview(g)}
+            <div class="card-body">
+              <div>
+                <p class="card-author">${escapeHtml(g.author)}${g.grade ? ` · ${escapeHtml(g.grade)}` : ''}</p>
+                <h3 class="card-title">${escapeHtml(g.title)}</h3>
+              </div>
+              <p class="card-desc">${escapeHtml(g.description)}</p>
+              <div class="card-stats">
+                <span class="card-stat-item">${ICONS.play} ${g.plays || 0}</span>
+                <span class="card-stat-item">${ICONS.heart} ${g.likes || 0}</span>
+                <span class="card-stat-item">${ICONS.comment} ${commentLen}</span>
+              </div>
+              <div class="card-actions">
+                <button class="btn btn-purple btn-sm" data-edit="${escapeHtml(g.id)}">수정</button>
+                <button class="btn btn-purple btn-sm btn-play-full" data-play="${escapeHtml(g.id)}">▷ 플레이하기 →</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+      hydratePreviewFrames(studentGrid);
+    }
+
+    if (exampleItems.length === 0) {
+      exampleGrid.innerHTML = '<div class="empty-box" style="grid-column:1/-1;">선택한 장르의 예시 게임이 없습니다.</div>';
+    } else {
+      exampleGrid.innerHTML = exampleItems.map(buildExampleCard).join('');
+    }
+  }
+
+  function openModal(id) {
+    $(`#${id}`).classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModal(id) {
+    $(`#${id}`).classList.add('hidden');
+    if (id === 'playerModal') {
+      $('#gameFrame').srcdoc = '';
+      $('#gameFrame').removeAttribute('src');
+      $('#playerDialog').classList.remove('is-fullscreen');
+      $('#fullscreenBtn').textContent = '전체화면';
+      state.currentGameId = null;
+    }
+    if ($$('.modal:not(.hidden)').length === 0) {
+      document.body.style.overflow = '';
+    }
+  }
+
+  function loadGameIntoFrame(game) {
+    const frame = $('#gameFrame');
+    const urlNotice = $('#urlNotice');
+    const extBtn = $('#openExternalBtn');
+
+    if (game.type === 'url' && game.url) {
+      frame.removeAttribute('srcdoc');
+      frame.src = game.url;
+      const isLocal = game.url.startsWith('/games/');
+      urlNotice.classList.toggle('hidden', isLocal);
+      extBtn.href = game.url;
+      extBtn.onclick = null;
+    } else if (game.htmlCode && game.htmlCode.trim()) {
+      frame.removeAttribute('src');
+      frame.srcdoc = injectStorageShim(game.htmlCode);
+      urlNotice.classList.add('hidden');
+      extBtn.href = state.serverMode ? `/play/${encodeURIComponent(game.id)}` : '#';
+      if (!state.serverMode) {
+        extBtn.onclick = (e) => {
+          e.preventDefault();
+          const blob = new Blob([game.htmlCode || ''], { type: 'text/html;charset=utf-8' });
+          window.open(URL.createObjectURL(blob), '_blank');
+        };
+      } else {
+        extBtn.onclick = null;
+      }
+    } else {
+      frame.removeAttribute('src');
+      frame.srcdoc = '<!DOCTYPE html><html lang="ko"><body style="margin:0;background:#0d0d19;color:#b8b6cd;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;padding:24px;"><div><p style="font-size:16px;color:#f7f5ff;font-weight:700;margin-bottom:8px;">아직 게임 코드나 링크가 등록되지 않았습니다.</p><p style="font-size:13px;">수정 버튼을 눌러 HTML 코드나 링크를 추가해 보세요.</p></div></body></html>';
+      urlNotice.classList.add('hidden');
+      extBtn.removeAttribute('href');
+      extBtn.onclick = null;
+    }
+    setTimeout(() => {
+      try { frame.focus(); } catch {}
+    }, 150);
+  }
+
+  function renderComments(game) {
+    const comments = Array.isArray(game.comments) ? game.comments : [];
+    $('#commentCount').textContent = comments.length;
+    const list = $('#commentsList');
+    if (comments.length === 0) {
+      list.innerHTML = '<div class="hint-text">첫 번째 응원 댓글을 남겨보세요.</div>';
+      return;
+    }
+    list.innerHTML = comments.map((c) => `
+      <div class="comment-item">
+        <strong>${escapeHtml(c.author)}</strong>
+        <p>${escapeHtml(c.text)}</p>
+      </div>
+    `).join('');
+    list.scrollTop = list.scrollHeight;
+  }
+
+  async function openPlayer(gameId) {
+    const game = state.games.find((g) => g.id === gameId);
+    if (!game) return;
+    state.currentGameId = gameId;
+
+    $('#playerTitle').textContent = game.title;
+    $('#playerMeta').textContent = `${game.author}${game.grade ? ` (${game.grade})` : ''}`;
+    $('#playerLikes').textContent = game.likes || 0;
+    $('#playerPlays').textContent = (game.plays || 0) + 1;
+    $('#playerControls').textContent = game.controls || '마우스 또는 키보드로 플레이하세요.';
+    $('#playerDescription').textContent = game.description || '-';
+
+    if (game.promptNote) {
+      $('#playerPromptWrap').classList.remove('hidden');
+      $('#playerPromptNote').textContent = game.promptNote;
+    } else {
+      $('#playerPromptWrap').classList.add('hidden');
+    }
+
+    renderComments(game);
+    loadGameIntoFrame(game);
+    openModal('playerModal');
+
+    if (state.serverMode) {
+      try {
+        const res = await apiRequest(`/api/games/${encodeURIComponent(gameId)}/play`, { method: 'POST' });
+        game.plays = res.plays;
+        $('#playerPlays').textContent = game.plays;
+        renderShowcase();
+      } catch {}
+    } else {
+      game.plays = (game.plays || 0) + 1;
+      saveLocalGames(state.games);
+      renderShowcase();
+    }
+  }
+
+  function setSubmitMode(mode) {
+    state.submitMode = mode;
+    $$('.mode-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mode === mode);
+    });
+    if (mode === 'url') {
+      $('#htmlInputWrap').classList.add('hidden');
+      $('#urlInputWrap').classList.remove('hidden');
+    } else {
+      $('#htmlInputWrap').classList.remove('hidden');
+      $('#urlInputWrap').classList.add('hidden');
+      $('#fileDropZone').classList.toggle('hidden', mode !== 'file');
+    }
+  }
+
+  function updateThumbPreviewUI(dataUrl) {
+    state.pendingThumbnail = dataUrl || '';
+    if (state.pendingThumbnail) {
+      $('#pubThumbPreviewImg').src = state.pendingThumbnail;
+      $('#pubThumbPreviewWrap').classList.remove('hidden');
+      $('#clearThumbBtn').classList.remove('hidden');
+    } else {
+      $('#pubThumbPreviewImg').removeAttribute('src');
+      $('#pubThumbPreviewWrap').classList.add('hidden');
+      $('#clearThumbBtn').classList.add('hidden');
+    }
+  }
+
+  function openPublishModal(editGame = null) {
+    const form = $('#publishForm');
+    form.reset();
+    $('#publishError').classList.add('hidden');
+    const details = form.querySelector('.optional-details');
+    if (details) details.open = false;
+
+    if (editGame) {
+      $('#publishHeading').textContent = '작품 수정 / 업데이트';
+      $('#editGameId').value = editGame.id;
+      $('#pubTitle').value = editGame.title || '';
+      $('#pubAuthor').value = editGame.author || '';
+      $('#pubControls').value = editGame.controls || '';
+      $('#pubDescription').value = editGame.description || '';
+      $('#pubPin').value = '';
+      $('#pubPin').placeholder = editGame.hasPin ? '등록 시 입력한 PIN (또는 강사 PIN)' : '비밀번호 없음 (바로 수정 가능)';
+      updateThumbPreviewUI(editGame.thumbnail || '');
+      if (editGame.type === 'url') {
+        setSubmitMode('url');
+        $('#pubUrl').value = editGame.url || '';
+      } else {
+        setSubmitMode('html');
+        $('#pubHtmlCode').value = editGame.htmlCode || '';
+      }
+      $('#deleteGameBtn').classList.remove('hidden');
+      $('#submitPublishBtn').textContent = '수정 내용 저장하기';
+    } else {
+      $('#publishHeading').textContent = '작품 올리기';
+      $('#editGameId').value = '';
+      $('#pubPin').placeholder = '비워두면 누구나 수정 가능';
+      updateThumbPreviewUI('');
+      setSubmitMode('html');
+      $('#deleteGameBtn').classList.add('hidden');
+      $('#submitPublishBtn').textContent = '작품 올리기';
+    }
+    openModal('publishModal');
+  }
+
+  function initSteps() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(STEPS_KEY) || '{}'); } catch {}
+    $$('.step-row').forEach((row) => {
+      const key = row.dataset.step;
+      if (saved[key]) row.classList.add('is-done');
+      const toggle = () => {
+        row.classList.toggle('is-done');
+        saved[key] = row.classList.contains('is-done');
+        localStorage.setItem(STEPS_KEY, JSON.stringify(saved));
+      };
+      row.addEventListener('click', toggle);
+      row.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggle();
+        }
+      });
+    });
+  }
+
+  function initScrollSpy() {
+    const sections = ['class', 'showcase', 'tools', 'resources']
+      .map((id) => document.getElementById(id))
+      .filter(Boolean);
+    const links = $$('.nav-link');
+
+    function syncActiveNav() {
+      const y = window.scrollY + 130;
+      let activeId = sections[0]?.id || 'class';
+      for (const sec of sections) {
+        if (sec.offsetTop <= y) activeId = sec.id;
+      }
+      links.forEach((link) => {
+        link.classList.toggle('active', link.dataset.section === activeId);
+      });
+    }
+
+    window.addEventListener('scroll', syncActiveNav, { passive: true });
+    syncActiveNav();
+  }
+
+  function downloadResource(key) {
+    const file = RESOURCE_FILES[key];
+    if (!file) return;
+    const blob = new Blob([file.content], { type: file.mime });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = file.filename;
+    a.click();
+    showToast(`${file.filename} 파일을 다운로드했습니다.`);
+  }
+
+  function bindEvents() {
+    document.addEventListener('click', (e) => {
+      const editBtn = e.target.closest('[data-edit]');
+      if (editBtn) {
+        const game = state.games.find((g) => g.id === editBtn.dataset.edit);
+        if (game) openPublishModal(game);
+        return;
+      }
+      const playBtn = e.target.closest('[data-play]');
+      if (playBtn) {
+        openPlayer(playBtn.dataset.play);
+        return;
+      }
+      const closeTarget = e.target.closest('[data-close]');
+      if (closeTarget) {
+        closeModal(closeTarget.dataset.close);
+        return;
+      }
+      const dlBtn = e.target.closest('[data-download]');
+      if (dlBtn) {
+        downloadResource(dlBtn.dataset.download);
+      }
+    });
+
+    $('#bannerPublishBtn').addEventListener('click', () => openPublishModal(null));
+
+    $('#reloadGameBtn').addEventListener('click', () => {
+      const game = state.games.find((g) => g.id === state.currentGameId);
+      if (game) loadGameIntoFrame(game);
+    });
+    $('#fullscreenBtn').addEventListener('click', () => {
+      const dlg = $('#playerDialog');
+      dlg.classList.toggle('is-fullscreen');
+      $('#fullscreenBtn').textContent = dlg.classList.contains('is-fullscreen') ? '기본 화면' : '전체화면';
+    });
+
+    $('#likeGameBtn').addEventListener('click', async () => {
+      const game = state.games.find((g) => g.id === state.currentGameId);
+      if (!game) return;
+      if (state.serverMode) {
+        try {
+          const res = await apiRequest(`/api/games/${encodeURIComponent(game.id)}/like`, { method: 'POST' });
+          game.likes = res.likes;
+        } catch (err) {
+          showToast(err.message);
+          return;
+        }
+      } else {
+        game.likes = (game.likes || 0) + 1;
+        saveLocalGames(state.games);
+      }
+      $('#playerLikes').textContent = game.likes;
+      renderShowcase();
+      showToast('좋아요를 보냈어요!');
+    });
+
+    $$('.cheer-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        $('#commentText').value = chip.dataset.text;
+        $('#commentText').focus();
+      });
+    });
+
+    $('#commentForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const game = state.games.find((g) => g.id === state.currentGameId);
+      if (!game) return;
+      const author = $('#commentAuthor').value.trim();
+      const text = $('#commentText').value.trim();
+      if (!author || !text) return;
+
+      if (state.serverMode) {
+        try {
+          const res = await apiRequest(`/api/games/${encodeURIComponent(game.id)}/comments`, {
+            method: 'POST',
+            body: JSON.stringify({ author, text })
+          });
+          game.comments = res.comments;
+        } catch (err) {
+          showToast(err.message);
+          return;
+        }
+      } else {
+        if (!Array.isArray(game.comments)) game.comments = [];
+        game.comments.push({ id: `c-${Date.now()}`, author, text, createdAt: new Date().toISOString() });
+        saveLocalGames(state.games);
+      }
+
+      $('#commentText').value = '';
+      renderComments(game);
+      renderShowcase();
+      showToast('응원 댓글이 등록되었습니다.');
+    });
+
+    $$('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setSubmitMode(btn.dataset.mode));
+    });
+    $('#pubFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        $('#pubHtmlCode').value = String(reader.result || '');
+        if (!$('#pubTitle').value.trim()) {
+          $('#pubTitle').value = file.name.replace(/\.html?$/i, '');
+        }
+        showToast('HTML 파일 내용을 불러왔습니다.');
+      };
+      reader.readAsText(file, 'utf-8');
+    });
+
+    $('#pubThumbInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressThumbnailFile(file);
+        updateThumbPreviewUI(dataUrl);
+        showToast('대표 이미지가 적용되었습니다.');
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+    $('#clearThumbBtn').addEventListener('click', () => {
+      $('#pubThumbInput').value = '';
+      updateThumbPreviewUI('');
+    });
+
+    $('#publishForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = $('#publishError');
+      errBox.classList.add('hidden');
+
+      const editId = $('#editGameId').value.trim();
+      const type = state.submitMode === 'url' ? 'url' : 'html';
+      const rawTitle = $('#pubTitle').value.trim();
+      const rawAuthor = $('#pubAuthor').value.trim();
+      const payload = {
+        title: rawTitle,
+        author: rawAuthor,
+        controls: $('#pubControls').value.trim(),
+        description: $('#pubDescription').value.trim(),
+        thumbnail: state.pendingThumbnail,
+        pin: $('#pubPin').value.trim(),
+        type,
+        htmlCode: type === 'html' ? $('#pubHtmlCode').value : '',
+        url: type === 'url' ? $('#pubUrl').value.trim() : ''
+      };
+
+      try {
+        if (state.serverMode) {
+          if (editId) {
+            await apiRequest(`/api/games/${encodeURIComponent(editId)}`, {
+              method: 'PUT',
+              body: JSON.stringify(payload)
+            });
+            showToast('작품이 업데이트되었습니다.');
+          } else {
+            await apiRequest('/api/games', {
+              method: 'POST',
+              body: JSON.stringify(payload)
+            });
+            showToast('학생 작품이 등록되었습니다.');
+          }
+          await fetchGames(true);
+        } else {
+          if (!rawTitle && !rawAuthor && !payload.description && !payload.thumbnail && !payload.htmlCode.trim() && !payload.url) {
+            throw new Error('게임 코드, 링크, 또는 제목 중 하나 이상을 입력해 주세요.');
+          }
+          if (type === 'url' && payload.url && !/^https?:\/\//i.test(payload.url)) {
+            throw new Error('http:// 또는 https:// 주소를 입력해 주세요.');
+          }
+          const author = rawAuthor || '익명';
+          const title = rawTitle || (rawAuthor ? `${rawAuthor}의 미니게임` : '나만의 미니게임');
+          const normalized = {
+            ...payload,
+            author,
+            title,
+            description: payload.description || `${author === '익명' ? '참가자' : author}님이 만든 미니게임이에요.`
+          };
+          if (editId) {
+            const idx = state.games.findIndex((g) => g.id === editId);
+            if (idx >= 0) state.games[idx] = { ...state.games[idx], ...normalized };
+          } else {
+            state.games.unshift({
+              ...normalized,
+              id: `local-${Date.now()}`,
+              isSample: false,
+              likes: 0,
+              plays: 0,
+              comments: [],
+              createdAt: new Date().toISOString()
+            });
+          }
+          saveLocalGames(state.games);
+          renderShowcase();
+          showToast('로컬 브라우저에 게시되었습니다.');
+        }
+        closeModal('publishModal');
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      }
+    });
+
+    $('#deleteGameBtn').addEventListener('click', async () => {
+      const editId = $('#editGameId').value.trim();
+      if (!editId) return;
+      const pin = $('#pubPin').value.trim();
+      const errBox = $('#publishError');
+      errBox.classList.add('hidden');
+
+      if (!confirm('정말 이 작품을 삭제할까요?')) return;
+
+      try {
+        if (state.serverMode) {
+          await apiRequest(`/api/games/${encodeURIComponent(editId)}`, {
+            method: 'DELETE',
+            body: JSON.stringify({ pin })
+          });
+          await fetchGames(true);
+        } else {
+          state.games = state.games.filter((g) => g.id !== editId);
+          saveLocalGames(state.games);
+          renderShowcase();
+        }
+        closeModal('publishModal');
+        showToast('작품이 삭제되었습니다.');
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const openModals = $$('.modal:not(.hidden)');
+        if (openModals.length > 0) {
+          closeModal(openModals[openModals.length - 1].id);
+        }
+      }
+    });
+  }
+
+  function applyTheme(theme) {
+    const mode = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', mode);
+    const btn = $('#themeToggleBtn');
+    if (btn) {
+      btn.textContent = mode === 'dark' ? '☀️ 라이트 모드' : '🌙 다크 모드';
+    }
+    try { localStorage.setItem(THEME_KEY, mode); } catch {}
+  }
+
+  function initTheme() {
+    let saved = 'light';
+    try { saved = localStorage.getItem(THEME_KEY) || 'light'; } catch {}
+    applyTheme(saved);
+    const btn = $('#themeToggleBtn');
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-theme') || 'light';
+        applyTheme(cur === 'light' ? 'dark' : 'light');
+      });
+    }
+  }
+
+  initTheme();
+  initSteps();
+  initScrollSpy();
+  bindEvents();
+  fetchGames(true);
+
+  setInterval(() => {
+    if (state.serverMode && $$('.modal:not(.hidden)').length === 0) {
+      fetchGames(true);
+    }
+  }, 15000);
+})();

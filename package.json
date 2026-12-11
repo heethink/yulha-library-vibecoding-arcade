@@ -1,0 +1,10 @@
+{
+  "name": "yulha-library-vibecoding-arcade",
+  "version": "1.0.0",
+  "description": "김해 율하 도서관 바이브 코딩으로 만드는 나만의 미니게임 수업 및 작품 공유 쇼케이스",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>크레이지아케이드 - 물풍선 마을 구출</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #0d1629; color: #f7f5ff;
+    font-family: 'Noto Sans KR', -apple-system, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100vh; overflow: hidden;
+  }
+  .hud {
+    width: min(94vw, 468px); display: flex; justify-content: space-between;
+    background: #172542; border: 1px solid #38bdf8; border-radius: 10px;
+    padding: 8px 14px; margin-bottom: 8px; font-size: 13px; font-weight: 700;
+  }
+  .stage { position: relative; width: min(94vw, 468px); height: min(74vh, 396px); }
+  canvas { width: 100%; height: 100%; display: block; border-radius: 12px; border: 2px solid #38bdf8; }
+  .banner {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92); border: 1px solid #b5fa78; color: #b5fa78;
+    padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700; pointer-events: none;
+  }
+  .banner.hidden { display: none; }
+  .overlay {
+    position: absolute; inset: 0; border-radius: 12px;
+    background: rgba(13, 22, 41, 0.92); backdrop-filter: blur(4px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; gap: 12px; z-index: 4;
+  }
+  .overlay.hidden { display: none; }
+  h1 { font-size: 24px; color: #38bdf8; font-weight: 900; }
+  p { font-size: 13.5px; color: #cbd5e1; max-width: 340px; line-height: 1.5; }
+  button {
+    background: #38bdf8; color: #082f49; border: none; padding: 11px 24px;
+    border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+  <div class="hud">
+    <div>STAGE <span id="st" style="color:#b5fa78;">1/3</span></div>
+    <div>💧 물줄기: <span id="pwr" style="color:#7dd3fc;">2</span></div>
+    <div>👾 적: <span id="left" style="color:#fb7185;">1</span></div>
+    <div>🏆 <span id="sc" style="color:#fde047;">0</span></div>
+  </div>
+  <div class="stage">
+    <canvas id="c" width="468" height="396"></canvas>
+    <div class="banner hidden" id="banner"></div>
+    <div class="overlay" id="ov">
+      <h1>💦 물풍선 마을 구출작전</h1>
+      <p>버블힐 마을에 해적 로봇이 쳐들어왔어요!<br>방향키로 움직이고 <b>스페이스바</b>로 물풍선을 놓아 1~3스테이지 적을 모두 가둬 터트리세요.</p>
+      <div id="res" style="display:none; color:#b5fa78; font-weight:800;"></div>
+      <button id="btn">마을 구하러 가기</button>
+    </div>
+  </div>
+<script>
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const ov = document.getElementById('ov'), btn = document.getElementById('btn'), banner = document.getElementById('banner');
+const stEl = document.getElementById('st'), pwrEl = document.getElementById('pwr'), leftEl = document.getElementById('left'), scEl = document.getElementById('sc'), resEl = document.getElementById('res');
+const COLS = 13, ROWS = 11, T = 36;
+let ac = null;
+function popSfx(f=480, d=0.1) {
+  try {
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.08, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+  } catch {}
+}
+
+let bTimer = null;
+function showBanner(txt) {
+  banner.textContent = txt; banner.classList.remove('hidden');
+  clearTimeout(bTimer); bTimer = setTimeout(() => banner.classList.add('hidden'), 3200);
+}
+
+let stage = 1, map = [], bombs = [], splashes = [], items = [], enemies = [], player = {}, score = 0, run = false, lastTs = 0, frame = 0;
+
+function loadStage(n) {
+  stage = n; bombs = []; splashes = []; items = [];
+  map = [];
+  for (let y = 0; y < ROWS; y++) {
+    const row = [];
+    for (let x = 0; x < COLS; x++) {
+      if (y % 2 === 1 && x % 2 === 1) row.push(2);
+      else if ((x < 2 && y < 2) || (x > COLS - 3 && y > ROWS - 3) || (x > COLS - 3 && y < 2)) row.push(0);
+      else row.push(Math.random() < 0.55 ? 1 : 0);
+    }
+    map.push(row);
+  }
+  player = { gx: 0, gy: 0, power: Math.max(2, player.power || 2), maxBombs: Math.max(2, player.maxBombs || 2), trapped: 0 };
+  if (stage === 1) {
+    enemies = [{ gx: COLS - 1, gy: ROWS - 1, cd: 36, trapped: 0, hp: 1, boss: false, color: '#f43f5e' }];
+    showBanner('1단계: 꼬마 해적 로봇 1마리를 가둬 터트리세요!');
+  } else if (stage === 2) {
+    enemies = [
+      { gx: COLS - 1, gy: ROWS - 1, cd: 30, trapped: 0, hp: 1, boss: false, color: '#f43f5e' },
+      { gx: COLS - 1, gy: 0, cd: 32, trapped: 0, hp: 1, boss: false, color: '#a855f7' }
+    ];
+    showBanner('2단계: 해적 콤비 2마리가 나타났어요!');
+  } else {
+    enemies = [
+      { gx: COLS - 1, gy: ROWS - 1, cd: 28, trapped: 0, hp: 2, boss: true, color: '#f59e0b' },
+      { gx: COLS - 1, gy: 0, cd: 32, trapped: 0, hp: 1, boss: false, color: '#f43f5e' }
+    ];
+    showBanner('최종 보스전: 왕관 해적 대장(체력 2)을 물리치세요!');
+  }
+  stEl.textContent = stage + '/3'; pwrEl.textContent = player.power; leftEl.textContent = enemies.length;
+}
+function isFree(gx, gy) {
+  if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return false;
+  if (map[gy][gx] !== 0) return false;
+  return !bombs.some(b => b.gx === gx && b.gy === gy);
+}
+function dropBomb() {
+  if (!run || player.trapped > 0) return;
+  if (bombs.filter(b => b.owner === 'p').length >= player.maxBombs) return;
+  if (bombs.some(b => b.gx === player.gx && b.gy === player.gy)) return;
+  bombs.push({ gx: player.gx, gy: player.gy, timer: 135, power: player.power, owner: 'p' });
+  popSfx(520, 0.06);
+}
+function explode(b) {
+  popSfx(220, 0.16);
+  [[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx, dy]) => {
+    const steps = dx === 0 && dy === 0 ? 0 : b.power;
+    for (let s = (dx === 0 && dy === 0 ? 0 : 1); s <= steps; s++) {
+      const nx = b.gx + dx * s, ny = b.gy + dy * s;
+      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) break;
+      if (map[ny][nx] === 2) break;
+      splashes.push({ gx: nx, gy: ny, timer: 24 });
+      if (map[ny][nx] === 1) {
+        map[ny][nx] = 0; score += 20; scEl.textContent = score;
+        if (Math.random() < 0.4) items.push({ gx: nx, gy: ny, kind: Math.random() < 0.6 ? 'pow' : 'cnt' });
+        break;
+      }
+    }
+  });
+}
+function drawHero(x, y, col, isBoss=false) {
+  const cx = x*T + T/2, cy = y*T + T/2;
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.arc(cx, cy + 2, isBoss ? 14 : 11, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillRect(cx - 6, cy - 1, 4, 4); ctx.fillRect(cx + 2, cy - 1, 4, 4);
+  ctx.fillStyle = '#0f172a'; ctx.fillRect(cx - 5, cy, 2, 3); ctx.fillRect(cx + 3, cy, 2, 3);
+  if (isBoss) { ctx.fillStyle = '#fde047'; ctx.fillRect(cx - 8, cy - 15, 16, 5); }
+}
+function finish(win) {
+  run = false;
+  resEl.style.display = 'block';
+  resEl.textContent = win ? `🎉 버블힐 마을 구출 성공! (${score}점)` : `💦 물풍선에 갇혔어요! (스테이지 ${stage} · ${score}점)`;
+  btn.textContent = '처음부터 다시 하기';
+  ov.classList.remove('hidden');
+}
+function loop(now) {
+  if (!run) return;
+  const dt = lastTs ? Math.min(2, (now - lastTs) / 16.6667) : 1;
+  lastTs = now; frame += dt;
+
+  for (let i = bombs.length - 1; i >= 0; i--) {
+    bombs[i].timer -= dt;
+    if (bombs[i].timer <= 0) explode(bombs.splice(i, 1)[0]);
+  }
+  for (let i = splashes.length - 1; i >= 0; i--) {
+    splashes[i].timer -= dt;
+    if (splashes[i].timer <= 0) splashes.splice(i, 1);
+  }
+  if (player.trapped === 0 && splashes.some(s => s.gx === player.gx && s.gy === player.gy)) {
+    player.trapped = 95; popSfx(160, 0.2);
+  }
+  if (player.trapped > 0) {
+    player.trapped -= dt;
+    if (player.trapped <= 0) return finish(false);
+  }
+
+  enemies.forEach(en => {
+    if (en.hp <= 0) return;
+    if (en.trapped === 0 && splashes.some(s => s.gx === en.gx && s.gy === en.gy)) {
+      en.trapped = 135; popSfx(620, 0.12);
+    }
+    if (en.trapped > 0) {
+      en.trapped -= dt;
+      if (en.gx === player.gx && en.gy === player.gy) {
+        en.hp--; en.trapped = 0; score += 200; scEl.textContent = score; popSfx(880, 0.14);
+      } else if (en.trapped <= 0) {
+        en.hp--; score += 100; scEl.textContent = score;
+      }
+      return;
+    }
+    en.cd -= dt;
+    if (en.cd <= 0) {
+      en.cd = 32;
+      const dirs = [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx, dy]) => isFree(en.gx + dx, en.gy + dy));
+      if (dirs.length) {
+        const [dx, dy] = dirs[Math.floor(Math.random() * dirs.length)];
+        en.gx += dx; en.gy += dy;
+      }
+      if (Math.random() < 0.12 && !bombs.some(b => b.gx === en.gx && b.gy === en.gy)) {
+        bombs.push({ gx: en.gx, gy: en.gy, timer: 135, power: 2, owner: 'e' });
+      }
+    }
+  });
+
+  const aliveCnt = enemies.filter(e => e.hp > 0).length;
+  leftEl.textContent = aliveCnt;
+  if (aliveCnt === 0) {
+    if (stage < 3) {
+      score += 300; scEl.textContent = score;
+      loadStage(stage + 1);
+    } else {
+      return finish(true);
+    }
+  }
+
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.gx === player.gx && it.gy === player.gy) {
+      if (it.kind === 'pow') { player.power++; pwrEl.textContent = player.power; }
+      else player.maxBombs++;
+      score += 50; scEl.textContent = score; popSfx(740, 0.08);
+      items.splice(i, 1);
+    }
+  }
+
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      ctx.fillStyle = (x + y) % 2 === 0 ? '#334155' : '#293548';
+      ctx.fillRect(x*T, y*T, T, T);
+      if (map[y][x] === 2) {
+        ctx.fillStyle = '#64748b'; ctx.fillRect(x*T+2, y*T+2, T-4, T-4);
+      } else if (map[y][x] === 1) {
+        ctx.fillStyle = '#d97706'; ctx.fillRect(x*T+3, y*T+3, T-6, T-6);
+        ctx.strokeStyle = '#fbbf24'; ctx.strokeRect(x*T+5, y*T+5, T-10, T-10);
+      }
+    }
+  }
+  items.forEach(it => {
+    ctx.fillStyle = it.kind === 'pow' ? '#38bdf8' : '#b5fa78';
+    ctx.beginPath(); ctx.arc(it.gx*T+T/2, it.gy*T+T/2, 9, 0, Math.PI*2); ctx.fill();
+  });
+  bombs.forEach(b => {
+    const pulse = Math.sin(frame * 0.22) * 2;
+    ctx.fillStyle = '#0ea5e9'; ctx.beginPath(); ctx.arc(b.gx*T+T/2, b.gy*T+T/2, 11 + pulse, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#bae6fd'; ctx.beginPath(); ctx.arc(b.gx*T+T/2-4, b.gy*T+T/2-4, 4, 0, Math.PI*2); ctx.fill();
+  });
+  splashes.forEach(s => { ctx.fillStyle = 'rgba(56, 189, 248, 0.78)'; ctx.fillRect(s.gx*T+2, s.gy*T+2, T-4, T-4); });
+  enemies.forEach(en => {
+    if (en.hp <= 0) return;
+    drawHero(en.gx, en.gy, en.color, en.boss);
+    if (en.trapped > 0) {
+      ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(en.gx*T+T/2, en.gy*T+T/2, 16, 0, Math.PI*2); ctx.stroke();
+    }
+  });
+  drawHero(player.gx, player.gy, '#38bdf8', false);
+  // Dao-style cap on player
+  ctx.fillStyle = '#b5fa78'; ctx.fillRect(player.gx*T+7, player.gy*T+5, 22, 6);
+  if (player.trapped > 0) {
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(player.gx*T+T/2, player.gy*T+T/2, 16, 0, Math.PI*2); ctx.stroke();
+  }
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener('keydown', e => {
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+  if (!run || player.trapped > 0) return;
+  let dx = 0, dy = 0;
+  if (e.key === 'ArrowLeft' || e.key === 'a') dx = -1;
+  else if (e.key === 'ArrowRight' || e.key === 'd') dx = 1;
+  else if (e.key === 'ArrowUp' || e.key === 'w') dy = -1;
+  else if (e.key === 'ArrowDown' || e.key === 's') dy = 1;
+  else if (e.key === ' ') { dropBomb(); return; }
+  if ((dx || dy) && isFree(player.gx + dx, player.gy + dy)) {
+    player.gx += dx; player.gy += dy;
+  }
+});
+btn.addEventListener('click', () => {
+  score = 0; scEl.textContent = '0'; player = { power: 2, maxBombs: 2 };
+  loadStage(1); ov.classList.add('hidden'); run = true; lastTs = 0; requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>슈퍼 마리오 대모험</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#1e3a8a;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;padding:10px;user-select:none}
+  .hud{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%;max-width:640px;margin-bottom:8px;font-weight:800;font-size:13px}
+  .pill{background:rgba(15,23,42,0.55);padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.2)}
+  .wrap{position:relative;width:100%;max-width:640px;border-radius:18px;overflow:hidden;border:3px solid #ef4444;box-shadow:0 16px 36px rgba(0,0,0,0.45)}
+  canvas{display:block;width:100%;height:auto;background:#38bdf8}
+  .story-bar{width:100%;max-width:640px;margin-top:8px;background:rgba(15,23,42,0.92);border:1.5px solid #facc15;border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:10px;font-size:12.5px}
+  .npc-tag{background:#dc2626;color:#fff;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap;font-size:11.5px}
+  .pad{display:flex;gap:8px;margin-top:8px}
+  .pad button{padding:11px 22px;border:none;border-radius:12px;background:#ef4444;color:#fff;font-weight:900;font-size:16px;cursor:pointer}
+  .overlay{position:absolute;inset:0;background:rgba(15,23,42,0.86);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:22px}
+  .btn{padding:11px 26px;border:none;border-radius:999px;background:linear-gradient(135deg,#ef4444,#f59e0b);color:#fff;font-weight:900;font-size:15px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="hud">
+  <div class="pill" id="stageUi">WORLD 1-1 · 버섯 들판</div>
+  <div class="pill" id="coinUi">🪙 0</div>
+  <div class="pill" id="scUi">점수 0</div>
+  <div class="pill" id="hpUi">❤️ 3</div>
+</div>
+<div class="wrap">
+  <canvas id="c" width="640" height="360"></canvas>
+  <div class="overlay" id="ov">
+    <div style="font-size:44px">🍄⭐🏰</div>
+    <h2 style="margin:0;font-size:22px">슈퍼 배관공의 왕국 구출작전</h2>
+    <p id="ovDesc" style="margin:0;color:#e2e8f0;font-size:13.5px;max-width:440px;line-height:1.55">
+      쿠파 대왕에게 잡힌 버섯 공주를 구하러 3개의 월드를 모험하세요!<br>
+      버섯 들판 → 지하 동굴 → 마왕성 결전까지!
+    </p>
+    <button class="btn" id="startBtn">모험 출발하기</button>
+  </div>
+</div>
+<div class="story-bar">
+  <span class="npc-tag">키노피오</span>
+  <span id="storyText">방향키(◀▶) 이동, 스페이스바(▲) 점프! ? 상자를 치고 몬스터를 위에서 밟아 물리치세요.</span>
+</div>
+<div class="pad">
+  <button id="bl">◀</button>
+  <button id="bj">▲ 점프</button>
+  <button id="br">▶</button>
+</div>
+<script>
+(() => {
+  const c = document.getElementById('c'), ctx = c.getContext('2d');
+  const stageUi = document.getElementById('stageUi'), coinUi = document.getElementById('coinUi');
+  const scUi = document.getElementById('scUi'), hpUi = document.getElementById('hpUi');
+  const ov = document.getElementById('ov'), ovDesc = document.getElementById('ovDesc');
+  const startBtn = document.getElementById('startBtn'), storyText = document.getElementById('storyText');
+
+  let ac;
+  function tone(f, d = 0.09, type = 'square', v = 0.07) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(v, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d);
+      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+    } catch {}
+  }
+
+  const G = 310;
+  const stages = [
+    {
+      name: 'WORLD 1-1 · 버섯 들판',
+      sky: ['#38bdf8', '#bae6fd'], ground: '#15803d', top: '#22c55e',
+      story: '1단계 버섯 들판! ? 블록을 머리로 톡 쳐서 코인을 모으고 깃발에 닿으세요.',
+      goalX: 1180,
+      plats: [
+        { x: 200, y: 226, w: 32, h: 32, q: true }, { x: 232, y: 226, w: 32, h: 32, q: false }, { x: 264, y: 226, w: 32, h: 32, q: true },
+        { x: 420, y: 262, w: 46, h: 48, pipe: true },
+        { x: 560, y: 204, w: 120, h: 24, q: false }, { x: 605, y: 138, w: 32, h: 32, q: true },
+        { x: 775, y: 254, w: 46, h: 56, pipe: true },
+        { x: 920, y: 210, w: 110, h: 24, q: false }
+      ],
+      mobs: [
+        { x: 340, y: G - 28, w: 28, h: 28, vx: -1.1, min: 250, max: 405, alive: true, type: 'goomba' },
+        { x: 630, y: G - 28, w: 28, h: 28, vx: 1.2, min: 480, max: 760, alive: true, type: 'goomba' },
+        { x: 955, y: 210 - 28, w: 28, h: 28, vx: -1.0, min: 920, max: 1002, alive: true, type: 'koopa' }
+      ]
+    },
+    {
+      name: 'WORLD 1-2 · 지하 동굴',
+      sky: ['#0f172a', '#1e293b'], ground: '#334155', top: '#64748b',
+      story: '2단계 지하 동굴! 등껍질 거북 엉금엉금을 조심하며 출구 파이프로 향하세요.',
+      goalX: 1240,
+      plats: [
+        { x: 180, y: 235, w: 110, h: 24, q: false }, { x: 220, y: 165, w: 32, h: 32, q: true },
+        { x: 370, y: 260, w: 48, h: 50, pipe: true },
+        { x: 500, y: 210, w: 135, h: 24, q: false }, { x: 550, y: 140, w: 32, h: 32, q: true },
+        { x: 720, y: 180, w: 120, h: 24, q: false },
+        { x: 920, y: 250, w: 48, h: 60, pipe: true },
+        { x: 1040, y: 215, w: 96, h: 24, q: true }
+      ],
+      mobs: [
+        { x: 260, y: G - 28, w: 28, h: 28, vx: 1.3, min: 150, max: 355, alive: true, type: 'koopa' },
+        { x: 540, y: 210 - 28, w: 28, h: 28, vx: -1.2, min: 500, max: 605, alive: true, type: 'goomba' },
+        { x: 770, y: G - 28, w: 28, h: 28, vx: -1.4, min: 580, max: 905, alive: true, type: 'koopa' }
+      ]
+    },
+    {
+      name: 'WORLD 1-3 · 마왕성 결전',
+      sky: ['#450a0a', '#7f1d1d'], ground: '#57534e', top: '#a8a29e',
+      story: '최종 마왕성! 미니 쿠파를 2번 밟아 물리치고 성 끝의 도끼 스위치를 누르세요!',
+      goalX: 1280,
+      plats: [
+        { x: 190, y: 230, w: 110, h: 24, q: false }, { x: 230, y: 162, w: 32, h: 32, q: true },
+        { x: 390, y: 205, w: 120, h: 24, q: false },
+        { x: 600, y: 240, w: 140, h: 24, q: false }, { x: 655, y: 170, w: 32, h: 32, q: true },
+        { x: 840, y: 205, w: 130, h: 24, q: false }
+      ],
+      mobs: [
+        { x: 430, y: G - 28, w: 28, h: 28, vx: 1.3, min: 320, max: 560, alive: true, type: 'goomba' },
+        { x: 1060, y: G - 46, w: 46, h: 46, vx: -1.25, min: 970, max: 1180, alive: true, type: 'bowser', hp: 2 }
+      ]
+    }
+  ];
+
+  let stIdx = 0, run = false, lastTs = 0, camX = 0, coins = 0, score = 0, hp = 3, invul = 0, animT = 0, bannerT = 0;
+  let plats = [], mobs = [], pops = [];
+  const keys = { l: false, r: false };
+  const m = { x: 60, y: G - 42, w: 28, h: 42, vx: 0, vy: 0, g: true, dir: 1, walk: 0 };
+
+  function loadStage(i) {
+    stIdx = i;
+    const s = stages[stIdx];
+    plats = s.plats.map(pl => ({ ...pl, hit: false }));
+    mobs = s.mobs.map(mb => ({ ...mb }));
+    pops = [];
+    m.x = 64; m.y = G - 42; m.vx = 0; m.vy = 0; m.g = true; m.dir = 1;
+    camX = 0; invul = 0; bannerT = 95;
+    stageUi.textContent = s.name;
+    storyText.textContent = s.story;
+  }
+
+  function jump() {
+    if (!run || !m.g) return;
+    m.vy = -11.4;
+    m.g = false;
+    tone(520, 0.1, 'square', 0.07);
+  }
+
+  window.addEventListener('keydown', e => {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' '].includes(e.key)) e.preventDefault();
+    if (e.key === 'ArrowLeft') keys.l = true;
+    if (e.key === 'ArrowRight') keys.r = true;
+    if (e.key === 'ArrowUp' || e.key === ' ') jump();
+  });
+  window.addEventListener('keyup', e => {
+    if (e.key === 'ArrowLeft') keys.l = false;
+    if (e.key === 'ArrowRight') keys.r = false;
+  });
+
+  const hold = (el, k) => {
+    el.onpointerdown = () => { keys[k] = true; };
+    el.onpointerup = el.onpointerleave = el.onpointercancel = () => { keys[k] = false; };
+  };
+  hold(document.getElementById('bl'), 'l');
+  hold(document.getElementById('br'), 'r');
+  document.getElementById('bj').onpointerdown = jump;
+
+  function drawMario() {
+    ctx.save();
+    ctx.translate(m.x + m.w / 2, m.y + m.h);
+    ctx.scale(m.dir, 1);
+    if (invul > 0 && Math.floor(invul / 5) % 2 === 0) ctx.globalAlpha = 0.45;
+    const leg = m.g && Math.abs(m.vx) > 0.2 ? Math.sin(m.walk) * 5 : 0;
+    // Boots
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(-10, -7 + Math.max(0, leg * 0.4), 9, 7);
+    ctx.fillRect(1, -7 + Math.max(0, -leg * 0.4), 9, 7);
+    // Blue Overalls & Red Shirt
+    ctx.fillStyle = '#dc2626'; ctx.fillRect(-10, -24, 20, 11);
+    ctx.fillStyle = '#2563eb'; ctx.fillRect(-10, -18, 20, 12);
+    ctx.fillStyle = '#facc15'; ctx.fillRect(-6, -18, 3, 3); ctx.fillRect(3, -18, 3, 3);
+    // Head
+    ctx.fillStyle = '#fed7aa'; ctx.beginPath(); ctx.arc(0, -31, 10, 0, Math.PI * 2); ctx.fill();
+    // Mustache & Eyes
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(3, -34, 3, 4);
+    ctx.fillRect(2, -28, 7, 3);
+    // Red Cap
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-11, -43, 22, 8);
+    ctx.fillRect(-2, -39, 15, 4);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(0, -40, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function update(dt) {
+    animT += dt;
+    if (invul > 0) invul -= dt;
+    if (bannerT > 0) bannerT -= dt;
+
+    m.vx = (keys.r ? 3.4 : 0) - (keys.l ? 3.4 : 0);
+    if (m.vx > 0) m.dir = 1;
+    if (m.vx < 0) m.dir = -1;
+    if (m.g && Math.abs(m.vx) > 0.1) m.walk += 0.28 * dt;
+
+    m.x = Math.max(10, m.x + m.vx * dt);
+    const prevY = m.y;
+    m.vy = Math.min(11, m.vy + 0.54 * dt);
+    m.y += m.vy * dt;
+    m.g = false;
+
+    if (m.y + m.h >= G) { m.y = G - m.h; m.vy = 0; m.g = true; }
+
+    plats.forEach(pl => {
+      // Landing on top
+      if (m.vy >= 0 && m.x + m.w - 3 > pl.x && m.x + 3 < pl.x + pl.w && prevY + m.h <= pl.y + 8 && m.y + m.h >= pl.y) {
+        m.y = pl.y - m.h; m.vy = 0; m.g = true;
+      }
+      // Hitting ? block from below
+      else if (m.vy < 0 && m.x + m.w - 4 > pl.x && m.x + 4 < pl.x + pl.w && prevY >= pl.y + pl.h - 6 && m.y <= pl.y + pl.h) {
+        m.y = pl.y + pl.h;
+        m.vy = 1.5;
+        if (pl.q && !pl.hit) {
+          pl.hit = true;
+          coins++;
+          score += 100;
+          coinUi.textContent = `🪙 ${coins}`;
+          scUi.textContent = `점수 ${score}`;
+          tone(988, 0.1, 'sine', 0.1);
+          pops.push({ x: pl.x + 16, y: pl.y - 10, t: 32, txt: '+100 🪙' });
+        }
+      }
+      // Side collision for pipes
+      else if (pl.pipe && m.y + m.h > pl.y + 6 && m.y < pl.y + pl.h) {
+        if (m.x + m.w > pl.x && m.x < pl.x + 12) m.x = pl.x - m.w;
+        else if (m.x < pl.x + pl.w && m.x + m.w > pl.x + pl.w - 12) m.x = pl.x + pl.w;
+      }
+    });
+
+    mobs.forEach(mb => {
+      if (!mb.alive) return;
+      mb.x += mb.vx * dt;
+      if (mb.x < mb.min) { mb.x = mb.min; mb.vx = Math.abs(mb.vx); }
+      if (mb.x + mb.w > mb.max) { mb.x = mb.max - mb.w; mb.vx = -Math.abs(mb.vx); }
+
+      if (m.x + m.w - 3 > mb.x && m.x + 3 < mb.x + mb.w && m.y + m.h > mb.y && m.y < mb.y + mb.h) {
+        if (m.vy > 0 && prevY + m.h <= mb.y + 14) {
+          m.vy = -8.2;
+          if (mb.type === 'bowser' && mb.hp > 1) {
+            mb.hp--;
+            score += 150;
+            tone(440, 0.12, 'triangle', 0.1);
+            pops.push({ x: mb.x + 20, y: mb.y - 12, t: 32, txt: '쿠파 타격!' });
+          } else {
+            mb.alive = false;
+            score += mb.type === 'bowser' ? 500 : 120;
+            tone(660, 0.12, 'triangle', 0.1);
+            pops.push({ x: mb.x + 10, y: mb.y - 10, t: 32, txt: mb.type === 'bowser' ? '보스 격파! +500' : '+120' });
+          }
+          scUi.textContent = `점수 ${score}`;
+        } else if (invul <= 0) {
+          hp--;
+          invul = 70;
+          hpUi.textContent = `❤️ ${hp}`;
+          tone(180, 0.18, 'sawtooth', 0.1);
+          if (hp <= 0) {
+            run = false;
+            ov.style.display = 'flex';
+            ovDesc.innerHTML = `체력이 모두 떨어졌어요! 다시 힘내서 공주를 구하러 가볼까요?<br>현재 점수 <b>${score}점</b>`;
+            startBtn.textContent = '다시 도전하기';
+          }
+        }
+      }
+    });
+
+    pops.forEach(p => { p.y -= 0.7 * dt; p.t -= dt; });
+    pops = pops.filter(p => p.t > 0);
+
+    const s = stages[stIdx];
+    camX = Math.max(0, Math.min(s.goalX - 430, m.x - 200));
+
+    if (m.x >= s.goalX) {
+      tone(880, 0.18, 'triangle', 0.12);
+      if (stIdx < stages.length - 1) {
+        loadStage(stIdx + 1);
+      } else {
+        run = false;
+        ov.style.display = 'flex';
+        ovDesc.innerHTML = `축하합니다! 마왕 쿠파를 물리치고 버섯 공주를 구출했어요! 👑<br>코인 <b>${coins}개</b> · 최종 점수 <b>${score}점</b>`;
+        startBtn.textContent = '처음부터 다시 하기';
+      }
+    }
+  }
+
+  function draw() {
+    const s = stages[stIdx];
+    const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+    grad.addColorStop(0, s.sky[0]); grad.addColorStop(1, s.sky[1]);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, c.width, c.height);
+
+    // Clouds / cave gems
+    ctx.fillStyle = stIdx === 0 ? 'rgba(255,255,255,0.75)' : stIdx === 1 ? 'rgba(148,163,184,0.22)' : 'rgba(251,146,60,0.2)';
+    for (let i = 0; i < 6; i++) {
+      const cx = ((i * 220 - camX * 0.28) % 900 + 900) % 900 - 80;
+      ctx.beginPath(); ctx.arc(cx, 62 + (i % 2) * 28, 22, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.save();
+    ctx.translate(-camX, 0);
+
+    // Ground
+    ctx.fillStyle = s.ground; ctx.fillRect(0, G, 1500, 60);
+    ctx.fillStyle = s.top; ctx.fillRect(0, G, 1500, 8);
+
+    // Platforms / Pipes / ? Blocks
+    plats.forEach(pl => {
+      if (pl.pipe) {
+        ctx.fillStyle = '#16a34a'; ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
+        ctx.fillStyle = '#22c55e'; ctx.fillRect(pl.x - 4, pl.y, pl.w + 8, 12);
+      } else if (pl.q) {
+        ctx.fillStyle = pl.hit ? '#78716c' : '#f59e0b';
+        ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(pl.x + 1, pl.y + 1, pl.w - 2, pl.h - 2);
+        if (!pl.hit) {
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 19px sans-serif'; ctx.fillText('?', pl.x + 11, pl.y + 23);
+        }
+      } else {
+        ctx.fillStyle = '#b45309'; ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
+        ctx.strokeStyle = '#78350f'; ctx.strokeRect(pl.x, pl.y, pl.w, pl.h);
+      }
+    });
+
+    // Goal Flag / Switch
+    ctx.fillStyle = '#e2e8f0'; ctx.fillRect(s.goalX + 8, G - 140, 5, 140);
+    ctx.fillStyle = stIdx === 2 ? '#facc15' : '#22c55e';
+    ctx.beginPath(); ctx.moveTo(s.goalX + 13, G - 138); ctx.lineTo(s.goalX + 52, G - 122); ctx.lineTo(s.goalX + 13, G - 106); ctx.fill();
+    if (stIdx === 2) {
+      ctx.font = '26px sans-serif';
+      ctx.fillText('👸', s.goalX + 40, G - 8);
+    }
+
+    // Mobs
+    mobs.forEach(mb => {
+      if (!mb.alive) return;
+      if (mb.type === 'goomba') {
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath(); ctx.arc(mb.x + 14, mb.y + 13, 13, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#fde68a'; ctx.fillRect(mb.x + 6, mb.y + 13, 16, 11);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(mb.x + 9, mb.y + 14, 3, 4); ctx.fillRect(mb.x + 16, mb.y + 14, 3, 4);
+      } else if (mb.type === 'koopa') {
+        ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.arc(mb.x + 14, mb.y + 16, 13, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#fde047'; ctx.fillRect(mb.x + 4, mb.y + 16, 20, 10);
+      } else {
+        // Bowser boss
+        ctx.fillStyle = '#15803d'; ctx.fillRect(mb.x + 4, mb.y + 8, 38, 34);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(mb.x + 10, mb.y + 18, 26, 22);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(mb.x + 12, mb.y, 22, 10);
+        ctx.fillStyle = '#fff'; ctx.fillRect(mb.x + 10, mb.y + 10, 6, 5);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(mb.x, mb.y - 10, 46, 5);
+        ctx.fillStyle = '#22c55e'; ctx.fillRect(mb.x, mb.y - 10, (46 * mb.hp) / 2, 5);
+      }
+    });
+
+    pops.forEach(p => {
+      ctx.fillStyle = '#fde047'; ctx.font = 'bold 13px sans-serif';
+      ctx.fillText(p.txt, p.x, p.y);
+    });
+
+    drawMario();
+    ctx.restore();
+
+    if (bannerT > 0) {
+      ctx.fillStyle = 'rgba(15,23,42,0.78)';
+      ctx.fillRect(160, 14, 320, 32);
+      ctx.fillStyle = '#fde047'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(s.name, 320, 35);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  function loop(now) {
+    if (!run) return;
+    const dt = lastTs ? Math.min(2, (now - lastTs) / 16.6667) : 1;
+    lastTs = now;
+    update(dt);
+    draw();
+    if (run) requestAnimationFrame(loop);
+  }
+
+  startBtn.onclick = () => {
+    coins = 0; score = 0; hp = 3;
+    coinUi.textContent = '🪙 0'; scUi.textContent = '점수 0'; hpUi.textContent = '❤️ 3';
+    loadStage(0);
+    ov.style.display = 'none';
+    run = true; lastTs = 0;
+    requestAnimationFrame(loop);
+  };
+  loadStage(0);
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>애니멀 팡팡 축제</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fdf2f8;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;padding:12px;color:#831843}
+  .mascot-bar{display:flex;align-items:center;gap:12px;background:#fff;border:2px solid #f472b6;border-radius:18px;padding:10px 14px;width:100%;max-width:410px;margin-bottom:10px;box-shadow:0 8px 20px rgba(236,72,153,0.12)}
+  .mascot-face{width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#fbcfe8,#f9a8d4);display:flex;align-items:center;justify-content:center;font-size:30px;flex-shrink:0}
+  .hud{display:flex;justify-content:space-between;width:100%;max-width:410px;margin-bottom:8px;font-weight:900;font-size:13px;gap:6px}
+  .pill{background:#fff;border:1.5px solid #f9a8d4;padding:6px 12px;border-radius:999px}
+  .grid{display:grid;grid-template-columns:repeat(6,54px);gap:6px;background:#fbcfe8;padding:10px;border-radius:18px;border:3px solid #ec4899;box-shadow:0 14px 30px rgba(236,72,153,0.18)}
+  .tile{width:54px;height:54px;border-radius:14px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;cursor:pointer;border:2.5px solid transparent;transition:transform 0.12s;position:relative}
+  .tile.sel{border-color:#db2777;transform:scale(1.1);background:#fdf2f8}
+  .tile.bomb{background:linear-gradient(135deg,#fef08a,#fca5a5);border-color:#ef4444}
+  .btn{margin-top:10px;padding:10px 24px;border:none;border-radius:999px;background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;font-weight:900;font-size:14px;cursor:pointer;display:none}
+</style>
+</head>
+<body>
+<div class="mascot-bar">
+  <div class="mascot-face" id="mascotFace">🐰</div>
+  <div style="font-size:12.5px;line-height:1.45">
+    <strong style="display:block;color:#be185d;font-size:13.5px" id="stageTitle">STAGE 1/3 · 숲속 간식 모으기</strong>
+    <span id="storyLine">토끼 파티플래너: 같은 동물 3마리를 맞춰 축제를 준비해줘요!</span>
+  </div>
+</div>
+<div class="hud">
+  <div class="pill" id="goalUi">목표 0 / 350</div>
+  <div class="pill" id="scUi">점수 0</div>
+  <div class="pill" id="tmUi">⏱ 50s</div>
+</div>
+<div class="grid" id="grid"></div>
+<button class="btn" id="nextBtn">다음 스테이지 ▶</button>
+<script>
+(() => {
+  const icons = ['🐶', '🐱', '🐰', '🐼', '🐸'];
+  const stages = [
+    { name: 'STAGE 1/3 · 숲속 간식 모으기', goal: 350, time: 50, story: '토끼 파티플래너: 같은 동물 3마리를 가로/세로로 맞춰 350점을 모아주세요!' },
+    { name: 'STAGE 2/3 · 별빛 무대 꾸미기', goal: 850, time: 55, story: '4마리를 한 번에 맞추면 폭탄(💣) 블록이 등장해요! 클릭하면 주변을 팡!' },
+    { name: 'STAGE 3/3 · 율하 동물 대축제', goal: 1450, time: 60, story: '마지막 대축제 피날레! 1,450점을 달성해 최고의 파티를 완성해요!' }
+  ];
+
+  let ac;
+  function tone(f, d = 0.08, type = 'sine', v = 0.1) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(v, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d);
+      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+    } catch {}
+  }
+
+  const gridEl = document.getElementById('grid');
+  const stageTitle = document.getElementById('stageTitle'), storyLine = document.getElementById('storyLine');
+  const mascotFace = document.getElementById('mascotFace');
+  const goalUi = document.getElementById('goalUi'), scUi = document.getElementById('scUi'), tmUi = document.getElementById('tmUi');
+  const nextBtn = document.getElementById('nextBtn');
+
+  let stIdx = 0, b = [], sel = null, score = 0, time = 50, timer = null, done = false;
+
+  const rnd = () => icons[Math.floor(Math.random() * icons.length)];
+
+  function matches() {
+    const m = new Set();
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 4; c++) {
+      const i = r * 6 + c;
+      if (b[i] !== '💣' && b[i] === b[i + 1] && b[i] === b[i + 2]) m.add(i).add(i + 1).add(i + 2);
+    }
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) {
+      const i = r * 6 + c;
+      if (b[i] !== '💣' && b[i] === b[i + 6] && b[i] === b[i + 12]) m.add(i).add(i + 6).add(i + 12);
+    }
+    return [...m];
+  }
+
+  function initBoard() {
+    b = Array.from({ length: 36 }, rnd);
+    while (matches().length) b = Array.from({ length: 36 }, rnd);
+  }
+
+  function settle() {
+    let m = matches(), combo = 1;
+    while (m.length) {
+      score += m.length * 15 * combo;
+      if (m.length >= 4 && stIdx >= 1) {
+        const bombIdx = m[0];
+        m.forEach(i => { b[i] = null; });
+        b[bombIdx] = '💣';
+      } else {
+        m.forEach(i => { b[i] = null; });
+      }
+      for (let c = 0; c < 6; c++) {
+        const col = [];
+        for (let r = 5; r >= 0; r--) if (b[r * 6 + c]) col.push(b[r * 6 + c]);
+        while (col.length < 6) col.push(rnd());
+        for (let r = 5; r >= 0; r--) b[r * 6 + c] = col[5 - r];
+      }
+      mascotFace.textContent = combo > 1 ? '🥳' : '✨';
+      tone(520 + combo * 110, 0.09, 'triangle', 0.1);
+      combo++;
+      m = matches();
+    }
+    syncUi();
+  }
+
+  function explodeBomb(idx) {
+    const r = Math.floor(idx / 6), c = idx % 6;
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < 6 && nc >= 0 && nc < 6) {
+        b[nr * 6 + nc] = null;
+        score += 20;
+      }
+    }
+    for (let colI = 0; colI < 6; colI++) {
+      const col = [];
+      for (let rowI = 5; rowI >= 0; rowI--) if (b[rowI * 6 + colI]) col.push(b[rowI * 6 + colI]);
+      while (col.length < 6) col.push(rnd());
+      for (let rowI = 5; rowI >= 0; rowI--) b[rowI * 6 + colI] = col[5 - rowI];
+    }
+    mascotFace.textContent = '🤩';
+    tone(320, 0.16, 'sawtooth', 0.11);
+    settle();
+  }
+
+  function syncUi() {
+    const s = stages[stIdx];
+    scUi.textContent = `점수 ${score}`;
+    goalUi.textContent = `목표 ${Math.min(score, s.goal)} / ${s.goal}`;
+    tmUi.textContent = `⏱ ${time}s`;
+    if (!done && score >= s.goal) {
+      done = true;
+      clearInterval(timer);
+      mascotFace.textContent = '👑';
+      tone(880, 0.2, 'triangle', 0.12);
+      if (stIdx < stages.length - 1) {
+        storyLine.textContent = `🎉 스테이지 클리어! 다음 파티 무대로 넘어가볼까요?`;
+        nextBtn.textContent = `다음 스테이지 (${stIdx + 2}/3) ▶`;
+      } else {
+        storyLine.textContent = `🎊 대축제 완벽 성공! 율하 마을 최고의 파티플래너가 되었어요!`;
+        nextBtn.textContent = '처음부터 다시 하기 ↻';
+      }
+      nextBtn.style.display = 'inline-block';
+    }
+  }
+
+  function render() {
+    gridEl.innerHTML = '';
+    b.forEach((v, i) => {
+      const d = document.createElement('div');
+      d.className = 'tile' + (sel === i ? ' sel' : '') + (v === '💣' ? ' bomb' : '');
+      d.textContent = v;
+      d.onclick = () => clickTile(i);
+      gridEl.appendChild(d);
+    });
+  }
+
+  function clickTile(i) {
+    if (done || time <= 0) return;
+    if (b[i] === '💣') {
+      sel = null;
+      explodeBomb(i);
+      render();
+      return;
+    }
+    if (sel === null) { sel = i; render(); return; }
+    const sameRow = Math.floor(sel / 6) === Math.floor(i / 6);
+    const adj = (sameRow && Math.abs(sel - i) === 1) || Math.abs(sel - i) === 6;
+    if (adj) {
+      [b[sel], b[i]] = [b[i], b[sel]];
+      if (matches().length) {
+        settle();
+      } else {
+        [b[sel], b[i]] = [b[i], b[sel]];
+        tone(220, 0.08, 'sine', 0.07);
+      }
+    }
+    sel = null;
+    render();
+  }
+
+  function startStage(i) {
+    stIdx = i;
+    if (i === 0) score = 0;
+    const s = stages[stIdx];
+    time = s.time; done = false; sel = null;
+    stageTitle.textContent = s.name;
+    storyLine.textContent = s.story;
+    mascotFace.textContent = '🐰';
+    nextBtn.style.display = 'none';
+    initBoard();
+    syncUi();
+    render();
+    clearInterval(timer);
+    timer = setInterval(() => {
+      if (done) return;
+      time = Math.max(0, time - 1);
+      tmUi.textContent = `⏱ ${time}s`;
+      if (time === 0) {
+        done = true;
+        clearInterval(timer);
+        mascotFace.textContent = '😅';
+        storyLine.textContent = `시간이 다 되었어요! 점수는 ${score}점입니다. 다시 도전해볼까요?`;
+        nextBtn.textContent = '현재 스테이지 다시 도전 ↻';
+        nextBtn.style.display = 'inline-block';
+      }
+    }, 1000);
+  }
+
+  nextBtn.onclick = () => {
+    if (time <= 0 && score < stages[stIdx].goal) {
+      startStage(stIdx);
+    } else if (stIdx < stages.length - 1) {
+      startStage(stIdx + 1);
+    } else {
+      startStage(0);
+    }
+  };
+
+  startStage(0);
+})();
+</script>
+</body>
+</html>
