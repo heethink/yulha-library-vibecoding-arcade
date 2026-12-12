@@ -904,8 +904,9 @@
       mediaHtml = `${fallbackCover}<img class="preview-img js-preview-img" src="${escapeHtml(game.thumbnail)}" ${fallbackSrc ? `data-fallback-src="${escapeHtml(fallbackSrc)}"` : ''} ${game.url ? `data-raw-url="${escapeHtml(game.url)}"` : ''} alt="${escapeHtml(game.title)} 대표 이미지" />`;
     } else if (game.type === 'url' && game.url) {
       const cands = getUrlPreviewCandidates(game.url);
+      const preferMicro = /(^|\.)(canva\.link|canva\.com)$/i.test(urlHost) ? '1' : '';
       if (cands.length > 0) {
-        mediaHtml = `${fallbackCover}<img class="preview-img js-preview-img" src="${escapeHtml(cands[0])}" ${cands[1] ? `data-fallback-src="${escapeHtml(cands[1])}"` : ''} data-raw-url="${escapeHtml(game.url)}" alt="${escapeHtml(game.title)} 미리보기 이미지" />`;
+        mediaHtml = `${fallbackCover}<img class="preview-img js-preview-img" src="${escapeHtml(cands[0])}" ${cands[1] ? `data-fallback-src="${escapeHtml(cands[1])}"` : ''} data-raw-url="${escapeHtml(game.url)}" ${preferMicro ? 'data-prefer-micro="1"' : ''} alt="${escapeHtml(game.title)} 미리보기 이미지" />`;
       } else {
         mediaHtml = fallbackCover;
       }
@@ -913,7 +914,7 @@
       const loadingPlaceholder = (!game.htmlCode && Number(game.chunkCount || 0) > 0)
         ? `<div class="preview-url-cover preview-loading-layer"><span>미리보기 불러오는 중...</span><strong>${escapeHtml(game.title)}</strong></div>`
         : '';
-      mediaHtml = `${loadingPlaceholder}<iframe class="preview-frame" data-preview-id="${escapeHtml(game.id)}" title="${escapeHtml(game.title)} 미리보기" sandbox="allow-scripts" tabindex="-1" loading="lazy"></iframe>`;
+      mediaHtml = `${loadingPlaceholder}<iframe class="preview-frame" data-preview-id="${escapeHtml(game.id)}" title="${escapeHtml(game.title)} 미리보기" sandbox="allow-scripts" tabindex="-1"></iframe>`;
     } else {
       mediaHtml = fallbackCover;
     }
@@ -964,6 +965,16 @@
 
   function hydratePreviewFrames(container) {
     container.querySelectorAll('img.js-preview-img').forEach((img) => {
+      if (img.dataset.preferMicro === '1' && img.dataset.rawUrl && !img.dataset.triedMicro) {
+        img.dataset.triedMicro = '1';
+        fetch(`https://api.microlink.io/?url=${encodeURIComponent(img.dataset.rawUrl)}&screenshot=true`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => {
+            const og = j?.data?.image?.url || j?.data?.screenshot?.url || '';
+            if (og && img.isConnected) img.src = og;
+          })
+          .catch(() => {});
+      }
       if (img.dataset.boundErr) return;
       img.dataset.boundErr = '1';
       img.addEventListener('error', async () => {
@@ -1052,6 +1063,7 @@
               <div class="card-actions">
                 <button class="btn btn-purple btn-sm" data-edit="${escapeHtml(g.id)}">수정</button>
                 <button class="btn btn-danger btn-sm" data-delete="${escapeHtml(g.id)}">삭제</button>
+                ${g.type === 'url' && g.url && isLikelyFrameBlockedUrl(g.url) ? `<button class="btn btn-purple btn-sm" data-info="${escapeHtml(g.id)}" title="소개 · 댓글">💬</button>` : ''}
                 <button class="btn btn-purple btn-sm btn-play-full" data-play="${escapeHtml(g.id)}">▷ 플레이하기 →</button>
               </div>
             </div>
@@ -1201,9 +1213,27 @@
     list.scrollTop = list.scrollHeight;
   }
 
-  async function openPlayer(gameId) {
+  async function openPlayer(gameId, options = {}) {
     const game = state.games.find((g) => g.id === gameId);
     if (!game) return;
+    if (!options.infoOnly && game.type === 'url' && game.url && isLikelyFrameBlockedUrl(game.url)) {
+      const bump = (async () => {
+        try {
+          if (state.serverMode) {
+            await apiRequest(`/api/games/${encodeURIComponent(gameId)}/play`, { method: 'POST' });
+          } else if (canUseFirestore()) {
+            state.firebaseMode = true;
+            await fbIncrementStat(game, 'plays');
+          } else {
+            game.plays = (game.plays || 0) + 1;
+            saveLocalGames(state.games);
+          }
+        } catch {}
+      })();
+      await Promise.race([bump, new Promise((r) => setTimeout(r, 250))]);
+      window.location.assign(game.url);
+      return;
+    }
     state.currentGameId = gameId;
 
     $('#playerTitle').textContent = game.title;
@@ -1757,6 +1787,11 @@
       if (delBtn) {
         const game = state.games.find((g) => g.id === delBtn.dataset.delete);
         if (game) openDeleteModal('single', game);
+        return;
+      }
+      const infoBtn = e.target.closest('[data-info]');
+      if (infoBtn) {
+        openPlayer(infoBtn.dataset.info, { infoOnly: true });
         return;
       }
       const playBtn = e.target.closest('[data-play]');
