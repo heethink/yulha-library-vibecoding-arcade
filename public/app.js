@@ -215,6 +215,8 @@
     currentGameId: null,
     submitMode: 'html',
     pendingThumbnail: '',
+    manualThumbnail: false,
+    pendingUrlPreviewReq: 0,
     pendingFile: { name: '', code: '', size: 0, keepExisting: false },
     readingFilePromise: null
   };
@@ -283,6 +285,124 @@
         frame.contentWindow.dispatchEvent(ev);
       }
     } catch {}
+  }
+
+  function getScratchProjectId(rawUrl) {
+    const m = String(rawUrl || '').match(/scratch\.mit\.edu\/projects\/(\d+)/i);
+    return m ? m[1] : '';
+  }
+
+  function getUrlHostLabel(rawUrl) {
+    try {
+      const u = new URL(rawUrl, window.location.origin);
+      return u.hostname.replace(/^www\./i, '');
+    } catch {
+      return 'WEB LINK';
+    }
+  }
+
+  function getUrlPreviewCandidates(rawUrl) {
+    const clean = String(rawUrl || '').trim();
+    if (!/^https?:\/\//i.test(clean)) return [];
+    const list = [];
+    const scratchId = getScratchProjectId(clean);
+    if (scratchId) {
+      list.push(`https://cdn2.scratch.mit.edu/get_image/project/${scratchId}_480x360.png`);
+    }
+    list.push(`https://image.thum.io/get/width/640/crop/420/noanimate/${clean}`);
+    list.push(`https://s0.wp.com/mshots/v1/${encodeURIComponent(clean)}?w=640`);
+    return list;
+  }
+
+  function normalizeEmbedGameUrl(rawUrl) {
+    const clean = String(rawUrl || '').trim();
+    if (!clean || clean.startsWith('/games/')) return clean;
+    try {
+      const u = new URL(clean);
+      const host = u.hostname.toLowerCase();
+      const path = u.pathname;
+      const scratchId = getScratchProjectId(clean);
+      if (scratchId) {
+        return `https://scratch.mit.edu/projects/${scratchId}/embed`;
+      }
+      const entryMatch = host.includes('playentry.org') && path.match(/\/project\/([^/?#]+)/i);
+      if (entryMatch) {
+        return `https://playentry.org/iframe/${entryMatch[1]}`;
+      }
+      const makeMatch = host === 'arcade.makecode.com' && path.match(/^\/([A-Za-z0-9_-]{6,})\/?$/);
+      if (makeMatch && !path.startsWith('/---')) {
+        return `https://arcade.makecode.com/---run?id=${encodeURIComponent(makeMatch[1])}`;
+      }
+      const codepenMatch = host.includes('codepen.io') && path.match(/^\/([^/]+)\/pen\/([^/?#]+)/i);
+      if (codepenMatch) {
+        return `https://codepen.io/${codepenMatch[1]}/embed/${codepenMatch[2]}?default-tab=result`;
+      }
+      const canvaMatch = host.includes('canva.com') && path.match(/^(\/design\/[^/]+(?:\/[^/]+)?)\/(?:edit|view|watch)\b/i);
+      if (canvaMatch) {
+        return `https://www.canva.com${canvaMatch[1]}/view?embed`;
+      }
+    } catch {}
+    return clean;
+  }
+
+  function isLikelyFrameBlockedUrl(rawUrl) {
+    try {
+      const host = new URL(rawUrl).hostname.toLowerCase();
+      return /(^|\.)(gemini\.google\.com|chatgpt\.com|chat\.openai\.com|claude\.ai|g\.co)$/.test(host);
+    } catch {
+      return false;
+    }
+  }
+
+  function compressImageUrlToDataUrl(imageUrl) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const maxW = 720;
+          const scale = Math.min(1, maxW / (img.naturalWidth || 720));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round((img.naturalWidth || 720) * scale));
+          canvas.height = Math.max(1, Math.round((img.naturalHeight || 450) * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.8));
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.onerror = () => reject(new Error('이미지 로드 실패'));
+      img.src = imageUrl;
+    });
+  }
+
+  async function resolveAutoUrlPreview(rawUrl) {
+    const clean = String(rawUrl || '').trim();
+    const candidates = getUrlPreviewCandidates(clean);
+    if (!candidates.length) return '';
+    const scratchId = getScratchProjectId(clean);
+    if (scratchId) return candidates[0];
+
+    try {
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+      const res = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(clean)}&screenshot=true`, ctrl ? { signal: ctrl.signal } : {});
+      if (timer) clearTimeout(timer);
+      if (res.ok) {
+        const json = await res.json();
+        const remoteImg = json?.data?.screenshot?.url || json?.data?.image?.url || '';
+        if (remoteImg && /^https?:\/\//i.test(remoteImg)) {
+          try {
+            const dataUrl = await compressImageUrlToDataUrl(remoteImg);
+            if (dataUrl && dataUrl.length <= 380000) return dataUrl;
+          } catch {}
+          if (remoteImg.length <= 490) return remoteImg;
+        }
+      }
+    } catch {}
+
+    return candidates[0];
   }
 
   function compressThumbnailFile(file) {
@@ -771,28 +891,38 @@
   function buildStudentPreview(game) {
     let mediaHtml = '';
     const hasHtmlPreview = game.type !== 'url' && (Boolean(game.htmlCode && game.htmlCode.trim()) || Number(game.chunkCount || 0) > 0);
+    const urlHost = game.type === 'url' && game.url ? getUrlHostLabel(game.url) : '';
+    const fallbackCover = `
+      <div class="preview-url-cover">
+        <span>${escapeHtml(game.type === 'url' ? (urlHost || 'WEB LINK') : (game.fileName ? `📄 ${game.fileName}` : 'HTML GAME'))}</span>
+        <strong>${escapeHtml(game.title)}</strong>
+      </div>
+    `;
     if (game.thumbnail) {
-      mediaHtml = `<img class="preview-img" src="${escapeHtml(game.thumbnail)}" alt="${escapeHtml(game.title)} 대표 이미지" loading="lazy" />`;
+      const urlCands = game.type === 'url' && game.url ? getUrlPreviewCandidates(game.url) : [];
+      const fallbackSrc = urlCands.find((u) => u !== game.thumbnail) || '';
+      mediaHtml = `${fallbackCover}<img class="preview-img js-preview-img" src="${escapeHtml(game.thumbnail)}" ${fallbackSrc ? `data-fallback-src="${escapeHtml(fallbackSrc)}"` : ''} alt="${escapeHtml(game.title)} 대표 이미지" loading="lazy" />`;
+    } else if (game.type === 'url' && game.url) {
+      const cands = getUrlPreviewCandidates(game.url);
+      if (cands.length > 0) {
+        mediaHtml = `${fallbackCover}<img class="preview-img js-preview-img" src="${escapeHtml(cands[0])}" ${cands[1] ? `data-fallback-src="${escapeHtml(cands[1])}"` : ''} alt="${escapeHtml(game.title)} 미리보기 이미지" loading="lazy" />`;
+      } else {
+        mediaHtml = fallbackCover;
+      }
     } else if (hasHtmlPreview) {
       const loadingPlaceholder = (!game.htmlCode && Number(game.chunkCount || 0) > 0)
         ? `<div class="preview-url-cover preview-loading-layer"><span>미리보기 불러오는 중...</span><strong>${escapeHtml(game.title)}</strong></div>`
         : '';
       mediaHtml = `${loadingPlaceholder}<iframe class="preview-frame" data-preview-id="${escapeHtml(game.id)}" title="${escapeHtml(game.title)} 미리보기" sandbox="allow-scripts" tabindex="-1" loading="lazy"></iframe>`;
     } else {
-      const subLabel = game.type === 'url' ? 'WEB LINK' : (game.fileName ? `📄 ${escapeHtml(game.fileName)}` : 'HTML GAME');
-      mediaHtml = `
-        <div class="preview-url-cover">
-          <span>${subLabel}</span>
-          <strong>${escapeHtml(game.title)}</strong>
-        </div>
-      `;
+      mediaHtml = fallbackCover;
     }
 
     return `
       <div class="card-preview" data-play="${escapeHtml(game.id)}">
         ${mediaHtml}
         <div class="preview-badges">
-          <span class="tag tag-student">${escapeHtml(game.grade || '학생 작품')}</span>
+          <span class="tag tag-student">${escapeHtml(game.grade || (game.type === 'url' ? urlHost : '학생 작품'))}</span>
         </div>
         <div class="preview-hover">
           <span class="play-pill">${ICONS.play} 플레이하기</span>
@@ -833,6 +963,19 @@
   }
 
   function hydratePreviewFrames(container) {
+    container.querySelectorAll('img.js-preview-img').forEach((img) => {
+      if (img.dataset.boundErr) return;
+      img.dataset.boundErr = '1';
+      img.addEventListener('error', () => {
+        const nextSrc = img.dataset.fallbackSrc || '';
+        if (nextSrc && img.getAttribute('src') !== nextSrc) {
+          img.dataset.fallbackSrc = '';
+          img.src = nextSrc;
+        } else {
+          img.style.display = 'none';
+        }
+      });
+    });
     container.querySelectorAll('iframe[data-preview-id]').forEach((frame) => {
       const game = state.games.find((g) => g.id === frame.dataset.previewId);
       if (!game || game.type === 'url') return;
@@ -934,19 +1077,61 @@
     }
   }
 
-  function loadGameIntoFrame(game) {
+  function loadGameIntoFrame(game, options = {}) {
     const frame = $('#gameFrame');
     const urlNotice = $('#urlNotice');
+    const urlNoticeOpenBtn = $('#urlNoticeOpenBtn');
+    const urlExternalLaunch = $('#urlExternalLaunch');
     const extBtn = $('#openExternalBtn');
+    const forceEmbed = Boolean(options.forceEmbed);
+
+    if (urlExternalLaunch) urlExternalLaunch.classList.add('hidden');
 
     if (game.type === 'url' && game.url) {
-      frame.removeAttribute('srcdoc');
-      frame.src = game.url;
       const isLocal = game.url.startsWith('/games/');
-      urlNotice.classList.toggle('hidden', isLocal);
+      const embedUrl = isLocal ? game.url : normalizeEmbedGameUrl(game.url);
+      frame.setAttribute(
+        'sandbox',
+        'allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-pointer-lock allow-presentation'
+      );
+      frame.setAttribute('allow', 'autoplay; fullscreen; gamepad; clipboard-write');
       extBtn.href = game.url;
       extBtn.onclick = null;
+      if (urlNoticeOpenBtn) urlNoticeOpenBtn.href = game.url;
+
+      if (!isLocal && !forceEmbed && isLikelyFrameBlockedUrl(game.url)) {
+        frame.removeAttribute('srcdoc');
+        frame.src = 'about:blank';
+        urlNotice.classList.add('hidden');
+        if (urlExternalLaunch) {
+          const thumbEl = $('#urlLaunchThumb');
+          const thumbSrc = game.thumbnail || getUrlPreviewCandidates(game.url)[0] || '';
+          if (thumbEl) {
+            if (thumbSrc) {
+              thumbEl.src = thumbSrc;
+              thumbEl.classList.remove('hidden');
+            } else {
+              thumbEl.removeAttribute('src');
+              thumbEl.classList.add('hidden');
+            }
+          }
+          $('#urlLaunchHost').textContent = getUrlHostLabel(game.url).toUpperCase();
+          $('#urlLaunchTitle').textContent = game.title || '외부 링크 게임';
+          $('#urlLaunchBtn').href = game.url;
+          const tryBtn = $('#tryEmbedUrlBtn');
+          if (tryBtn) {
+            tryBtn.onclick = () => loadGameIntoFrame(game, { forceEmbed: true });
+          }
+          urlExternalLaunch.classList.remove('hidden');
+        }
+        return;
+      }
+
+      frame.removeAttribute('srcdoc');
+      frame.src = embedUrl;
+      urlNotice.classList.toggle('hidden', isLocal);
     } else if (game.htmlCode && game.htmlCode.trim()) {
+      frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock');
       frame.removeAttribute('src');
       frame.srcdoc = injectStorageShim(game.htmlCode);
       urlNotice.classList.add('hidden');
@@ -961,6 +1146,7 @@
         extBtn.onclick = null;
       }
     } else {
+      frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock');
       frame.removeAttribute('src');
       frame.srcdoc = '<!DOCTYPE html><html lang="ko"><body style="margin:0;background:#0d0d19;color:#b8b6cd;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;padding:24px;"><div><p style="font-size:16px;color:#f7f5ff;font-weight:700;margin-bottom:8px;">아직 게임 코드나 링크가 등록되지 않았습니다.</p><p style="font-size:13px;">수정 버튼을 눌러 HTML 코드나 링크를 추가해 보세요.</p></div></body></html>';
       urlNotice.classList.add('hidden');
@@ -1357,6 +1543,9 @@
     state.pendingFile = { name: '', code: '', size: 0, keepExisting: false };
     updateSelectedFileUI();
 
+    state.manualThumbnail = Boolean(editGame?.thumbnail);
+    state.pendingUrlPreviewReq = 0;
+    $('#urlAutoPreviewBox')?.classList.add('hidden');
     if (editGame) {
       $('#publishHeading').textContent = '작품 수정 / 업데이트';
       $('#editGameId').value = editGame.id;
@@ -1917,6 +2106,7 @@
       if (!file) return;
       try {
         const dataUrl = await compressThumbnailFile(file);
+        state.manualThumbnail = true;
         updateThumbPreviewUI(dataUrl);
         showToast('대표 이미지가 적용되었습니다.');
       } catch (err) {
@@ -1925,8 +2115,48 @@
     });
     $('#clearThumbBtn').addEventListener('click', () => {
       $('#pubThumbInput').value = '';
+      state.manualThumbnail = false;
       updateThumbPreviewUI('');
     });
+
+    const triggerUrlAutoPreview = async (forceToast = false) => {
+      const rawUrl = $('#pubUrl').value.trim();
+      const box = $('#urlAutoPreviewBox');
+      if (!/^https?:\/\//i.test(rawUrl)) {
+        if (box) box.classList.add('hidden');
+        if (forceToast) showToast('http:// 또는 https:// 주소를 먼저 입력해 주세요.');
+        return;
+      }
+      const reqId = ++state.pendingUrlPreviewReq;
+      const cands = getUrlPreviewCandidates(rawUrl);
+      const previewImg = $('#urlAutoPreviewImg');
+      if (box && previewImg && cands[0]) {
+        $('#urlAutoPreviewHost').textContent = getUrlHostLabel(rawUrl).toUpperCase();
+        $('#urlAutoPreviewText').textContent = '링크 화면 미리보기를 불러오는 중이에요...';
+        previewImg.src = cands[0];
+        box.classList.remove('hidden');
+      }
+      const resolved = await resolveAutoUrlPreview(rawUrl);
+      if (reqId !== state.pendingUrlPreviewReq) return;
+      if (resolved) {
+        if (!state.manualThumbnail) {
+          updateThumbPreviewUI(resolved);
+        }
+        if (previewImg) previewImg.src = resolved;
+        $('#urlAutoPreviewText').textContent = '미리보기 이미지가 자동으로 준비되었어요!';
+        if (forceToast) showToast('링크 미리보기 이미지를 불러왔습니다.');
+      }
+    };
+    let urlPreviewTimer = null;
+    $('#pubUrl').addEventListener('input', () => {
+      clearTimeout(urlPreviewTimer);
+      urlPreviewTimer = setTimeout(() => triggerUrlAutoPreview(false), 650);
+    });
+    $('#pubUrl').addEventListener('blur', () => {
+      clearTimeout(urlPreviewTimer);
+      triggerUrlAutoPreview(false);
+    });
+    $('#fetchUrlPreviewBtn')?.addEventListener('click', () => triggerUrlAutoPreview(true));
 
     $('#publishForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1944,18 +2174,23 @@
       const htmlCode = isFileMode
         ? state.pendingFile.code
         : (type === 'html' ? $('#pubHtmlCode').value : '');
+      let finalThumbnail = state.pendingThumbnail;
+      const submittedUrl = type === 'url' ? $('#pubUrl').value.trim() : '';
+      if (type === 'url' && submittedUrl && !finalThumbnail) {
+        finalThumbnail = getUrlPreviewCandidates(submittedUrl)[0] || '';
+      }
       const payload = {
         title: rawTitle,
         author: rawAuthor,
         controls: $('#pubControls').value.trim(),
         description: $('#pubDescription').value.trim(),
-        thumbnail: state.pendingThumbnail,
+        thumbnail: finalThumbnail,
         pin: $('#pubPin').value.trim(),
         type,
         htmlCode,
         fileName: isFileMode ? state.pendingFile.name : '',
         keepExistingFile: Boolean(editId && isFileMode && state.pendingFile.keepExisting),
-        url: type === 'url' ? $('#pubUrl').value.trim() : ''
+        url: submittedUrl
       };
 
       const submitBtn = $('#submitPublishBtn');

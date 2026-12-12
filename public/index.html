@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=21" />
+  <link rel="stylesheet" href="/styles.css?v=22" />
 </head>
 <body id="top">
   <!-- HEADER -->
@@ -413,7 +413,20 @@
               id="gameFrame"
               title="학생 미니게임 실행 화면"
               sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
+              allow="autoplay; fullscreen; gamepad"
             ></iframe>
+            <div id="urlExternalLaunch" class="url-external-launch hidden">
+              <div class="url-launch-card">
+                <img id="urlLaunchThumb" class="url-launch-thumb hidden" alt="게임 미리보기 이미지" />
+                <span id="urlLaunchHost" class="url-launch-host">WEB GAME</span>
+                <h3 id="urlLaunchTitle">외부 링크 게임</h3>
+                <p id="urlLaunchDesc">이 사이트 보안 정책상 새 창에서 실행하면 바로 플레이할 수 있어요.</p>
+                <div class="url-launch-actions">
+                  <a id="urlLaunchBtn" class="btn btn-mint" target="_blank" rel="noopener noreferrer">▶ 새 창에서 바로 플레이 ↗</a>
+                  <button type="button" id="tryEmbedUrlBtn" class="btn btn-purple btn-sm">이 화면에서 불러오기 시도</button>
+                </div>
+              </div>
+            </div>
           </div>
           <div id="mobileTouchPad" class="mobile-touch-pad hidden" aria-label="가상 터치 패드">
             <div class="vpad-dpad">
@@ -428,7 +441,8 @@
             </div>
           </div>
           <div id="urlNotice" class="url-notice hidden">
-            외부 링크 게임이 화면에 보이지 않으면 오른쪽 위 <b>새 창 ↗</b> 버튼을 눌러 실행해 주세요.
+            <span>외부 링크 게임을 불러왔어요. 화면이 보이지 않으면 새 창에서 바로 실행할 수 있어요.</span>
+            <a id="urlNoticeOpenBtn" class="btn btn-purple btn-copy-inline" target="_blank" rel="noopener noreferrer">새 창에서 실행 ↗</a>
           </div>
         </div>
 
@@ -525,8 +539,18 @@
 
         <div id="urlInputWrap" class="mode-panel hidden">
           <label>게임 링크 (URL)
-            <input type="url" id="pubUrl" placeholder="https://..." />
+            <div class="url-input-row">
+              <input type="url" id="pubUrl" placeholder="https://..." />
+              <button type="button" id="fetchUrlPreviewBtn" class="btn btn-purple btn-sm">미리보기 불러오기</button>
+            </div>
           </label>
+          <div id="urlAutoPreviewBox" class="url-auto-preview hidden">
+            <img id="urlAutoPreviewImg" alt="링크 미리보기 이미지" />
+            <div class="url-auto-preview-meta">
+              <strong id="urlAutoPreviewHost">WEB LINK</strong>
+              <span id="urlAutoPreviewText">링크 화면 미리보기가 자동으로 적용됩니다.</span>
+            </div>
+          </div>
         </div>
 
         <details class="optional-details">
@@ -627,8 +651,8 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/firebase-config.js?v=21"></script>
-  <script src="/sample-games.js?v=21"></script>
-  <script src="/app.js?v=21"></script>
+  <script src="/firebase-config.js?v=22"></script>
+  <script src="/sample-games.js?v=22"></script>
+  <script src="/app.js?v=22"></script>
 </body>
 </html>
