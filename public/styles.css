@@ -803,6 +803,12 @@ body {
   color: var(--mint);
 }
 
+.tag-warn {
+  background: rgba(120, 53, 15, 0.92);
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
 .preview-hover {
   position: absolute;
   z-index: 5;

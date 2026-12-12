@@ -354,6 +354,36 @@
     }
   }
 
+  function getCanvaUrlNotice(rawUrl) {
+    try {
+      const u = new URL(String(rawUrl || '').trim());
+      const host = u.hostname.toLowerCase();
+      const path = u.pathname.toLowerCase();
+      if (host.includes('canva.com') && (path.includes('/signup') || path.includes('/brand/join') || path.includes('/login'))) {
+        return { level: 'block', msg: 'Canva 가입/초대 링크가 입력되었어요. 게임 화면에서 [웹사이트 게시(*.my.canva.site)] 주소를 넣거나 HTML 코드로 올려 주세요.' };
+      }
+      if (host === 'canva.link' || host.endsWith('.canva.link')) {
+        return { level: 'warn', msg: 'canva.link 단축 주소는 Canva 로그인이 필요할 수 있어요. 로그인 없이 실행하려면 [웹사이트 게시(*.my.canva.site)] 또는 HTML 코드를 권장해요.' };
+      }
+      if (host.includes('canva.com') && /\/design\/[^/]+(?:\/[^/]+)?\/edit\b/i.test(u.pathname)) {
+        return { level: 'edit', msg: '편집 링크(/edit)는 로그인이 필요해 보기(/view) 주소로 자동 변환했어요. 누구나 실행하려면 *.my.canva.site 또는 HTML 코드로 올려 주세요.' };
+      }
+    } catch {}
+    return null;
+  }
+
+  function normalizePublicCanvaUrl(rawUrl) {
+    const clean = String(rawUrl || '').trim();
+    try {
+      const u = new URL(clean);
+      if (u.hostname.toLowerCase().includes('canva.com') && /\/design\/[^/]+(?:\/[^/]+)?\/edit\b/i.test(u.pathname)) {
+        u.pathname = u.pathname.replace(/\/edit\b/i, '/view');
+        return u.toString();
+      }
+    } catch {}
+    return clean;
+  }
+
   function compressImageUrlToDataUrl(imageUrl) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -619,6 +649,12 @@
     }
     if (type === 'url' && url && !/^(https?:\/\/|\/games\/)/i.test(url)) {
       throw new Error('http:// 또는 https:// 주소를 입력해 주세요.');
+    }
+    if (type === 'url' && url) {
+      const canvaNotice = getCanvaUrlNotice(url);
+      if (canvaNotice && canvaNotice.level === 'block') {
+        throw new Error(canvaNotice.msg);
+      }
     }
     if (thumbnail.length > 390000) {
       throw new Error('대표 이미지 용량이 너무 큽니다. 더 작은 이미지를 선택해 주세요.');
@@ -919,11 +955,13 @@
       mediaHtml = fallbackCover;
     }
 
+    const canvaIssue = game.type === 'url' && game.url ? getCanvaUrlNotice(game.url) : null;
     return `
       <div class="card-preview" data-play="${escapeHtml(game.id)}">
         ${mediaHtml}
         <div class="preview-badges">
           <span class="tag tag-student">${escapeHtml(game.grade || (game.type === 'url' ? urlHost : '학생 작품'))}</span>
+          ${canvaIssue ? '<span class="tag tag-warn">로그인 필요 링크</span>' : ''}
         </div>
         <div class="preview-hover">
           <span class="play-pill">${ICONS.play} 플레이하기</span>
@@ -2185,8 +2223,11 @@
       const cands = getUrlPreviewCandidates(rawUrl);
       const previewImg = $('#urlAutoPreviewImg');
       if (box && previewImg && cands[0]) {
+        const canvaNotice = getCanvaUrlNotice(rawUrl);
         $('#urlAutoPreviewHost').textContent = getUrlHostLabel(rawUrl).toUpperCase();
-        $('#urlAutoPreviewText').textContent = '링크 화면 미리보기를 불러오는 중이에요...';
+        $('#urlAutoPreviewText').textContent = canvaNotice
+          ? `⚠️ ${canvaNotice.msg}`
+          : '링크 화면 미리보기를 불러오는 중이에요...';
         previewImg.src = cands[0];
         box.classList.remove('hidden');
       }
@@ -2197,7 +2238,10 @@
           updateThumbPreviewUI(resolved);
         }
         if (previewImg) previewImg.src = resolved;
-        $('#urlAutoPreviewText').textContent = '미리보기 이미지가 자동으로 준비되었어요!';
+        const canvaNotice = getCanvaUrlNotice(rawUrl);
+        if (!canvaNotice) {
+          $('#urlAutoPreviewText').textContent = '미리보기 이미지가 자동으로 준비되었어요!';
+        }
         if (forceToast) showToast('링크 미리보기 이미지를 불러왔습니다.');
       }
     };
@@ -2229,9 +2273,18 @@
         ? state.pendingFile.code
         : (type === 'html' ? $('#pubHtmlCode').value : '');
       let finalThumbnail = state.pendingThumbnail;
-      const submittedUrl = type === 'url' ? $('#pubUrl').value.trim() : '';
-      if (type === 'url' && submittedUrl && !finalThumbnail) {
-        finalThumbnail = getUrlPreviewCandidates(submittedUrl)[0] || '';
+      const rawSubmittedUrl = type === 'url' ? $('#pubUrl').value.trim() : '';
+      const submittedUrl = type === 'url' ? normalizePublicCanvaUrl(rawSubmittedUrl) : '';
+      if (type === 'url' && submittedUrl) {
+        const canvaNotice = getCanvaUrlNotice(submittedUrl);
+        if (canvaNotice && canvaNotice.level === 'block') {
+          errBox.textContent = canvaNotice.msg;
+          errBox.classList.remove('hidden');
+          return;
+        }
+        if (!finalThumbnail) {
+          finalThumbnail = getUrlPreviewCandidates(submittedUrl)[0] || '';
+        }
       }
       const payload = {
         title: rawTitle,
