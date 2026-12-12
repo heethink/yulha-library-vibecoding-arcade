@@ -1095,6 +1095,7 @@
   function loadGameIntoFrame(game, options = {}) {
     const frame = $('#gameFrame');
     const urlNotice = $('#urlNotice');
+    const urlNoticeSelfBtn = $('#urlNoticeSelfBtn');
     const urlNoticeOpenBtn = $('#urlNoticeOpenBtn');
     const urlExternalLaunch = $('#urlExternalLaunch');
     const extBtn = $('#openExternalBtn');
@@ -1112,6 +1113,7 @@
       frame.setAttribute('allow', 'autoplay; fullscreen; gamepad; clipboard-write');
       extBtn.href = game.url;
       extBtn.onclick = null;
+      if (urlNoticeSelfBtn) urlNoticeSelfBtn.href = game.url;
       if (urlNoticeOpenBtn) urlNoticeOpenBtn.href = game.url;
 
       if (!isLocal && !forceEmbed && isLikelyFrameBlockedUrl(game.url)) {
@@ -1132,6 +1134,8 @@
           }
           $('#urlLaunchHost').textContent = getUrlHostLabel(game.url).toUpperCase();
           $('#urlLaunchTitle').textContent = game.title || '외부 링크 게임';
+          const launchSelfBtn = $('#urlLaunchSelfBtn');
+          if (launchSelfBtn) launchSelfBtn.href = game.url;
           $('#urlLaunchBtn').href = game.url;
           const tryBtn = $('#tryEmbedUrlBtn');
           if (tryBtn) {
