@@ -309,7 +309,7 @@
     if (scratchId) {
       list.push(`https://cdn2.scratch.mit.edu/get_image/project/${scratchId}_480x360.png`);
     }
-    list.push(`https://image.thum.io/get/width/640/crop/420/noanimate/${clean}`);
+    list.push(`https://image.thum.io/get/width/640/crop/750/noanimate/${clean}`);
     list.push(`https://s0.wp.com/mshots/v1/${encodeURIComponent(clean)}?w=640`);
     return list;
   }
@@ -348,7 +348,7 @@
   function isLikelyFrameBlockedUrl(rawUrl) {
     try {
       const host = new URL(rawUrl).hostname.toLowerCase();
-      return /(^|\.)(gemini\.google\.com|chatgpt\.com|chat\.openai\.com|claude\.ai|g\.co)$/.test(host);
+      return /(^|\.)(my\.canva\.site|canva\.site|canva\.link|canva\.com|gemini\.google\.com|chatgpt\.com|chat\.openai\.com|claude\.ai|sites\.google\.com|notion\.site|g\.co)$/.test(host);
     } catch {
       return false;
     }
@@ -901,11 +901,11 @@
     if (game.thumbnail) {
       const urlCands = game.type === 'url' && game.url ? getUrlPreviewCandidates(game.url) : [];
       const fallbackSrc = urlCands.find((u) => u !== game.thumbnail) || '';
-      mediaHtml = `${fallbackCover}<img class="preview-img js-preview-img" src="${escapeHtml(game.thumbnail)}" ${fallbackSrc ? `data-fallback-src="${escapeHtml(fallbackSrc)}"` : ''} alt="${escapeHtml(game.title)} 대표 이미지" loading="lazy" />`;
+      mediaHtml = `${fallbackCover}<img class="preview-img js-preview-img" src="${escapeHtml(game.thumbnail)}" ${fallbackSrc ? `data-fallback-src="${escapeHtml(fallbackSrc)}"` : ''} ${game.url ? `data-raw-url="${escapeHtml(game.url)}"` : ''} alt="${escapeHtml(game.title)} 대표 이미지" />`;
     } else if (game.type === 'url' && game.url) {
       const cands = getUrlPreviewCandidates(game.url);
       if (cands.length > 0) {
-        mediaHtml = `${fallbackCover}<img class="preview-img js-preview-img" src="${escapeHtml(cands[0])}" ${cands[1] ? `data-fallback-src="${escapeHtml(cands[1])}"` : ''} alt="${escapeHtml(game.title)} 미리보기 이미지" loading="lazy" />`;
+        mediaHtml = `${fallbackCover}<img class="preview-img js-preview-img" src="${escapeHtml(cands[0])}" ${cands[1] ? `data-fallback-src="${escapeHtml(cands[1])}"` : ''} data-raw-url="${escapeHtml(game.url)}" alt="${escapeHtml(game.title)} 미리보기 이미지" />`;
       } else {
         mediaHtml = fallbackCover;
       }
@@ -966,14 +966,29 @@
     container.querySelectorAll('img.js-preview-img').forEach((img) => {
       if (img.dataset.boundErr) return;
       img.dataset.boundErr = '1';
-      img.addEventListener('error', () => {
+      img.addEventListener('error', async () => {
         const nextSrc = img.dataset.fallbackSrc || '';
         if (nextSrc && img.getAttribute('src') !== nextSrc) {
           img.dataset.fallbackSrc = '';
           img.src = nextSrc;
-        } else {
-          img.style.display = 'none';
+          return;
         }
+        const rawUrl = img.dataset.rawUrl || '';
+        if (rawUrl && !img.dataset.triedMicro) {
+          img.dataset.triedMicro = '1';
+          try {
+            const r = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(rawUrl)}&screenshot=true`);
+            if (r.ok) {
+              const j = await r.json();
+              const shot = j?.data?.screenshot?.url || j?.data?.image?.url || '';
+              if (shot && img.isConnected) {
+                img.src = shot;
+                return;
+              }
+            }
+          } catch {}
+        }
+        img.style.display = 'none';
       });
     });
     container.querySelectorAll('iframe[data-preview-id]').forEach((frame) => {
